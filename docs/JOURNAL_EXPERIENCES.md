@@ -124,7 +124,7 @@ Modèle (toutes les versions) : ResNet-18 adapté au 64 × 64 (conv1 3 × 3 stri
 
 ---
 
-## 2026-12-16 — cGAN (phase 4), run unique
+## 2026-12-16 — cGAN (phase 4), run 1
 
 - **Protocole** : cDCGAN (`configs/cgan.yaml`) : générateur [z (128), embedding de classe (128)] → 4 × 4 → 4 blocs upsample (nearest) + conv 3 × 3 + BN + ReLU → 64 × 64 tanh ; discriminateur à convolutions stride 2 avec spectral norm, somme spatiale, sortie linéaire + projection de classe ; perte hinge ; Adam lr 2e-4 (G et D), betas (0 ; 0,9), 1 pas de D par pas de G, batch 64 ; EMA du générateur (0,999) ; poids d'échantillonnage ∝ 1/√(effectif), flips ; budget fixe 150 epochs de 7 007 images ; **FID du générateur EMA toutes les 10 epochs** (2 000 images réparties comme les classes de la validation, référence = 1 003 images réelles de validation, jamais le test), **meilleur checkpoint = FID minimale** ; une graine ; bf16 en local.
 - **Mise au point avant le run** : FID trop lente (`scipy.linalg.sqrtm` en dimension 2048 : 62 s) → calcul par valeurs propres symétriques (5,8 s, même valeur, test unitaire contre `sqrtm`) ; pic de VRAM de la FID 2,5 Go → lots de 32 et libération du cache après chaque FID. Poids Inception de référence : `pt_inception-2015-12-05` (torch-fidelity, ≈ 92 Mo).
@@ -135,4 +135,31 @@ Modèle (toutes les versions) : ResNet-18 adapté au 64 × 64 (conv1 3 × 3 stri
 - **Décision** : conformément au plan réduit (pas de réglage d'hyperparamètres, pas de relance sans accord), le run va au bout des 150 epochs ; meilleur checkpoint gardé (FID minimale). Options à proposer à l'utilisateur : (1) `n_dis: 2` ou `lr_d: 4e-4, lr_g: 1e-4` (TTUR) ; (2) en plus, `ema` démarré après quelques epochs ; (3) relance sur Kaggle (≈ 30 min) si le compte est vérifié.
 - **Résultats** (fin à 23:00, `results/tables/cgan_fid_curve.csv`) : FID aux epochs 10 → 150 : 436, 462, 445, 367, 389, 294, 305, 277, 254, 277, 273, 313, **251** (epoch 130, meilleur checkpoint `best.pt`), 290, 316. La FID baisse lentement mais reste très loin du réel (19,5). Les pertes restent plates (`d_loss` 1,71-1,81) : pas de divergence.
 - **Grilles** (`results/samples/cgan/samples_per_class.png`, `interpolation.png` ; `results/figures/cgan_fid.png`, `cgan_losses.png`) : l'**effondrement persiste jusqu'au bout**. Une seule image par classe, plus texturée que le CVAE (motifs de peau, pigment), mais aucune diversité. En l'état, le cGAN est inutilisable pour l'augmentation de la phase 6 (100 copies d'une même image par classe rare).
-- **Décision** : en attente de l'utilisateur (options ci-dessus).
+- **Archives** : `runs/old_cgan_collapse/` (run `20261216-221903_cgan_s0` avec `best.pt` et `last.pt`, log `cgan_train.log`, copies des grilles, courbes et CSV dans `results_run1/`) ; sorties aussi dans le commit `a277740`.
+
+### Diagnostic : bug d'échantillonnage ou vrai effondrement ? (2026-12-16, 23:05)
+
+Demande de l'utilisateur : éliminer une cause plus simple avant de relancer. Script `runs/old_cgan_collapse/diagnostic_cgan_diag.py`, sur CPU, checkpoint `best.pt` (epoch 130), classe 3 (dermatofibroma), 8 vecteurs z différents.
+- **Code d'échantillonnage** (grilles, FID, interpolation) : un seul `torch.Generator` initialisé par appel, puis `randn(n, z_dim)` → n vecteurs z distincts (distance moyenne entre z : 16,5) ; pas de graine refixée par image, pas de z répété. Grilles : graine `sample_seed + c` ; FID : graine `10000 + c`. **Pas de bug.**
+- **Écart-type des pixels (0-255) entre les 8 images** (réel, 8 images de la classe 3 : **26,8**) :
+
+| | eval() | train(), batch des 8 images | train(), batch de 64 mélangé (comme à l'entraînement) |
+|---|---|---|---|
+| G brut | 0,68 | 6,87 | 0,63 |
+| G EMA | 0,99 | 6,52 | 1,55 |
+
+  En mode train avec un batch de 8 images de la même classe, la BatchNorm renormalise des différences minuscules et les amplifie (6,9, toujours 4 fois moins que le réel) ; avec un batch réaliste, la diversité est quasi nulle dans les deux modes. **Ce n'est pas un problème de BatchNorm.** Remarque secondaire : G brut en eval() a une luminosité décalée (moyenne 221 contre 162 pour le réel, statistiques courantes de la BN) ; sans effet sur les résultats, car la FID et les grilles utilisent G EMA (moyenne 170).
+- **Sensibilité à z** (Jacobien de G(z), mode eval) : ‖∂G/∂z‖_F = 85 (G brut) et 149 (G EMA) sur 12 288 pixels et 128 dimensions, soit ≈ 1 niveau de gris par unité de z. Changer z modifie un pixel de **1,0** en moyenne ; changer la classe (3 → 6) le modifie de **123** (G brut) et **19** (G EMA). Les poids de la première couche sur z ne sont pas nuls (norme 31,6 contre 49,9 sur l'embedding) : c'est le réseau en aval qui écrase l'effet de z.
+- **Conclusion : vrai effondrement de mode** ; G ignore z et produit une image par classe.
+
+### Décision (utilisateur)
+
+Relance **unique** avec deux correctifs combinés (pas le temps de les tester séparément) : `n_dis: 2` et TTUR (lr de D = 4e-4, lr de G = 1e-4 ; Adam β = (0 ; 0,9) inchangé) ; tout le reste identique (150 epochs, FID toutes les 10 epochs, meilleur checkpoint sur la FID). Suivi de la **diversité intra-classe** à chaque évaluation : écart-type des pixels entre 16 images EMA d'une même classe (moyenne et minimum sur les classes, colonnes `diversity` et `diversity_min` de `log.csv` et `cgan_fid_curve.csv`, figure `cgan_diversity.png`). **Règle d'arrêt** : si la diversité moyenne est < 5 à l'epoch 40 (réel, validation, 16 images par classe : 18,4 à 39,8 ; run 1 ≈ 1), le run s'arrête et on documente. Lancement en file d'attente **après** la baseline v4 (pas en parallèle : la VRAM dépasse 3,5 Go pendant la FID). **Si ce run échoue aussi, le cGAN est abandonné** : le CVAE devient le modèle principal de la phase 6 et l'échec du cGAN (deux runs, diagnostic, correctifs) devient un résultat du rapport ; pas de troisième essai.
+
+Vérifications avant lancement : tests `test_different_z_give_different_images` et `test_intra_class_diversity_zero_for_identical_images` (suite cGAN : 9 passés) ; essai sur CPU (`--subset 200`, config temporaire avec l'arrêt à l'epoch 1) : colonnes de diversité écrites, arrêt déclenché, sorties produites.
+
+## 2026-12-16 — cGAN (phase 4), run 2 : n_dis 2 + TTUR
+
+- **Protocole** : `configs/cgan.yaml` (n_dis 2, lr_g 1e-4, lr_d 4e-4, le reste comme le run 1), suivi de la diversité et règle d'arrêt ci-dessus ; une graine (0) ; en local (RTX A500).
+- **Lancement** : en file d'attente depuis 23:15 (log `runs/cgan_train.log`), démarre à la fin de la baseline v4 (≈ 01:05) ; durée estimée ≈ 1 h (≈ 15 min s'il est arrêté à l'epoch 40).
+- **Résultats** : *à compléter*.

@@ -9,7 +9,7 @@ _Dernière mise à jour : 2026-12-16 22:40 — plan réduit (échéance vendredi
 | 1 — Données | ✅ terminée | commit `ca59ac4`, `results/tables/class_counts.csv`, `pytest` 12 passés |
 | 2 — Baseline | 🔄 relance v4 (protocole figé) | v1-v3 archivées (`results/tables/archive/`), v4 en cours (`runs/baseline_v4_series.log`), historique dans `docs/JOURNAL_EXPERIENCES.md` |
 | 3 — CVAE | ✅ terminée | commit `b5da17d`, `runs/20261216-195650_cvae_s0`, `results/samples/cvae/` |
-| 4 — cGAN | ⚠️ run unique terminé, effondrement de mode | `runs/20261216-221903_cgan_s0` (meilleure FID 251,3 à l'epoch 130), `results/samples/cgan/`, `results/tables/cgan_fid_curve.csv` |
+| 4 — cGAN | 🔄 run 2 (n_dis 2 + TTUR) en file d'attente après la baseline | run 1 effondré archivé dans `runs/old_cgan_collapse/` (meilleure FID 251,3) ; log du run 2 : `runs/cgan_train.log` |
 | 5 — Qualité de génération | ⏳ | |
 | 6 — Utilité pour le classifieur | ⏳ | |
 | 7 — Mémorisation | ⏳ | |
@@ -41,7 +41,9 @@ _Dernière mise à jour : 2026-12-16 22:40 — plan réduit (échéance vendredi
 - [x] Phase 2 — `notebooks/02_baseline.ipynb` exécuté → `results/figures/baseline_recall_per_class.png`, `baseline_confusion.png` ; README : section phase 2 et résultats
 
 ## 🔄 En cours
-- [x] **cGAN, run unique** terminé à 23:00 (`runs/20261216-221903_cgan_s0`, log `runs/cgan_train.log`) : meilleure FID **251,3** (epoch 130 ; contrôle : réel 19,5, bruit 490) ; **effondrement de mode jusqu'au bout** (une image par classe), pas de divergence. Pas de relance sans accord : options dans le journal
+- [x] **cGAN, run 1** terminé à 23:00, archivé dans `runs/old_cgan_collapse/` : meilleure FID **251,3** (epoch 130 ; contrôle : réel 19,5, bruit 490) ; effondrement de mode jusqu'au bout, sans divergence
+- [x] Diagnostic du run 1 (journal) : échantillonnage correct (z distincts), pas un effet de BatchNorm (diversité 0,6 à 1,6 en eval comme en train avec un batch réaliste, contre 26,8 pour le réel), sensibilité à z ≈ 1 niveau de gris contre 19 à 123 pour un changement de classe → **vrai effondrement de mode**
+- [ ] **cGAN, run 2** (décision de l'utilisateur, relance unique) : n_dis 2 + TTUR (lr_g 1e-4, lr_d 4e-4), diversité intra-classe suivie à chaque FID, arrêt si < 5 à l'epoch 40 ; en file d'attente derrière la baseline v4 (log `runs/cgan_train.log`, démarrage ≈ 01:05, fin ≈ 02:05). En cas d'échec : abandon du cGAN, CVAE seul en phase 6, échec documenté dans le rapport
 - [ ] **Baseline v4** (protocole figé), log `runs/baseline_v4_series.log` : (b) graine 0 faite (macro-F1 0,666, rappel rares 0,636) ; mise en pause à 22:29 (VRAM cumulée 3,8 Go > 3,5 Go pendant la FID du cGAN) ; reprend automatiquement à la fin du cGAN : (b) graine 1 en `--resume` depuis `runs/20261216-222437_baseline_b_s1/last.pt`, puis (b) graine 2, (a) graines 0-2 ; fin prévue ≈ 01:00. Ensuite : `baseline_summary.csv`, notebook 02 (colonnes `best_ckpt_*`, plus de `last_epoch`), README, entrée v4 du journal, commit `exp(classifier)`
 - [x] Protocole figé du classifieur (80 epochs, 7 007 images tirées / epoch, checkpoint final, meilleur de validation en secondaire, colonne `hardware`) : `configs/classifier.yaml`, `src/data/loaders.py`, `src/train/train_classifier.py`, `src/utils/env.py::hardware_name`, test `test_epoch_has_fixed_number_of_samples`
 - [x] v1, v2, v3 archivées dans `results/tables/archive/` (vérifiées run par run contre `test_metrics.json`) ; runs v3 dans `runs/old_80epochs_earlystop/`
@@ -66,7 +68,6 @@ _Dernière mise à jour : 2026-12-16 22:40 — plan réduit (échéance vendredi
 - [ ] Ajouter le remote GitHub et pousser, dès que l'URL du dépôt est fournie
 
 ## ⛔ Blocages et questions pour moi
-- **cGAN : effondrement de mode** → choisir : `n_dis: 2`, ou TTUR (`lr_d 4e-4`, `lr_g 1e-4`), ou garder le run tel quel (voir le journal).
 - **Kaggle** : compte non vérifié par téléphone (SMS non reçu) → pas de GPU Kaggle ; l'utilisateur réessaie le 2026-12-17 au matin.
 - **CVAE, damier** : remplacement des ConvTranspose par upsample + conv 3 × 3 proposé, en attente de décision.
 - Pas de dépôt GitHub pour l'instant : commits locaux sans numéro d'issue (décision du 2026-12-16).
@@ -84,6 +85,7 @@ AUC macro : (a) 0,922 ± 0,014, (b) 0,955 ± 0,002. Règle : max 50 epochs + ear
 Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,65 selon la graine ; dermatofibroma 0,04 pour la graine 2) ; (b) atteint toujours le maximum de 50 epochs (meilleures epochs 40-46) : c'est le cosinus (lr ≈ 0 à la fin) et non l'early stopping qui termine (b) ; classe de contrôle `actinic keratoses` : 0,460 (a) → 0,490 (b), plus de dégradation (elle venait de l'arrêt à 30 epochs). Première série à 30 epochs fixes (commit `382c36c`) : (b) rappel rares 0,683 ± 0,019, macro-F1 0,605.
 
 ## 🧭 Décisions prises
+- 2026-12-16 — **cGAN, relance unique** (utilisateur) après le diagnostic de vrai effondrement de mode : n_dis 2 + TTUR (1e-4 / 4e-4) combinés, diversité intra-classe suivie, arrêt si < 5 à l'epoch 40, lancement après la baseline v4. Si ce run échoue : abandon du cGAN, CVAE modèle principal de la phase 6, pas de troisième essai.
 - 2026-12-16 — **Repli local cette nuit** (utilisateur) : Kaggle indisponible (compte non vérifié) → baseline v4 et cGAN en local, en parallèle si VRAM cumulée < 3,5 Go, sinon cGAN d'abord ; infrastructure Kaggle préparée sans lancement. Appliqué à 22:29 (pic 3,8 Go) : baseline en pause, reprise après le cGAN.
 - 2026-12-16 — **Plan réduit** (échéance vendredi), détaillé dans `projet.md` §1 bis : un seul run de cGAN sans réglage ; phase 6 = AUG-100 × 3 + TSTR × 1 par modèle (AUG-200 si le temps le permet) ; phase 6 bis et masque de lésion supprimés ; démo simple ; rapport à partir du journal et des CSV ; Kaggle pour les blocs lourds.
 - 2026-12-16 — **Protocole du classifieur figé** (remplace les règles « early stopping » ci-dessous) : 80 epochs fixes, cosinus sur 80, une epoch = 7 007 images tirées par le sampler pour toutes les expériences, évaluation sur le checkpoint final (meilleur de validation en information secondaire), graines 0, 1, 2, colonne `hardware`. Raison : validation trop bruitée (12 et 14 images rares ; (b) graine 1 arrêtée à 32 en v3) et même nombre de mises à jour en phase 6.
@@ -115,7 +117,7 @@ Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,
 - 2026-12-16 — ~~progress.md non versionné~~ (remplacé, voir plus haut) — `projet.md` et `progress.md` ignorés par Git et retirés du suivi (restent en local) — décision de l'utilisateur. Historique réécrit (filter-branch) pour qu'ils n'apparaissent dans aucun commit : phase 0 = `4b7d34e`, gitignore = `d0dd96c` ; le commit `docs(progress)` vide a disparu. Conséquence : le commit `docs(progress)` de fin de session (projet.md §9) ne contient plus progress.md ; les preuves restent les commits de code et les fichiers de résultats.
 
 ## ➡️ Prochaine étape
-Bilan du matin : lire `runs/baseline_v4_series.log` (ligne « série v4 terminée ») et `runs/cgan_train.log` ; `python -m src.eval.summarize results/tables/baseline.csv`, compléter l'entrée v4 et l'entrée cGAN du journal, notebook 02, commit `exp(classifier)`. Faire trancher l'utilisateur sur l'effondrement de mode du cGAN, puis, si Kaggle est vérifié : `.venv\Scripts\python scripts/kaggle_run.py test` puis `kaggle_fetch.py test` (essai de bout en bout).
+Bilan du matin : lire `runs/baseline_v4_series.log` (ligne « série v4 terminée ») et `runs/cgan_train.log` ; `python -m src.eval.summarize results/tables/baseline.csv`, compléter l'entrée v4 et l'entrée cGAN du journal, notebook 02, commit `exp(classifier)`. Lire la fin de `runs/cgan_train.log` (run 2 : FID, colonnes `diversity` ; arrêt à l'epoch 40 ou non), compléter l'entrée « run 2 » du journal ; si échec, cGAN abandonné (CVAE seul en phase 6). Proposer le plan de la phase 5, puis, si Kaggle est vérifié : `.venv\Scripts\python scripts/kaggle_run.py test` puis `kaggle_fetch.py test` (essai de bout en bout).
 
 ## 📓 Journal des sessions
 - 2026-12-16 (5) — Plan réduit (vendredi) ; protocole figé du classifieur et relance v4 ; journal des expériences ; cGAN (FID accélérée) lancé en local, effondrement de mode ; infrastructure Kaggle prête, non lancée (compte non vérifié).
