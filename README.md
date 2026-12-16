@@ -1,7 +1,6 @@
 # Projet 2 — Images médicales synthétiques contrôlées
 
 Génération d'images de dermoscopie (DermaMNIST, 64 × 64) conditionnées par la classe, avec un CVAE et un GAN conditionnel. On évalue ensuite leur utilité pour détecter les classes rares et on vérifie que les modèles ne recopient pas les images d'entraînement.
-Cahier des charges : [projet.md](projet.md) · Avancement : [progress.md](progress.md).
 
 > Toute image générée est **SYNTHÉTIQUE**. Usage pédagogique uniquement, pas d'usage clinique.
 

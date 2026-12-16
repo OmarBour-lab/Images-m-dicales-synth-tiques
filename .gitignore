@@ -12,3 +12,7 @@ results/cache/
 *.pt
 *.ckpt
 *.npz
+
+# Fichiers d'instructions et de suivi (locaux, non publiés)
+projet.md
+progress.md
