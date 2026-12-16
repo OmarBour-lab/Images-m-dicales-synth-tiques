@@ -110,8 +110,9 @@ def update_results_csv(path: Path, row: dict[str, Any]) -> None:
     df.to_csv(path, index=False)
 
 
-def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> int:
-    """Boucle d'entraînement avec sélection sur la validation ; renvoie l'epoch du meilleur checkpoint."""
+def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> tuple[int, int]:
+    """Boucle d'entraînement : au plus `epochs` epochs, arrêt anticipé si la métrique de sélection
+    (validation) ne s'améliore plus pendant `patience` epochs ; renvoie (meilleure epoch, dernière epoch)."""
     hw = cfg["hardware"]
     device = get_device(hw["device"])
     dtype = resolve_amp_dtype(hw["amp_dtype"], device)
@@ -128,7 +129,12 @@ def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> int:
         start, best, best_epoch, log = state["epoch"] + 1, state["extra"]["best"], state["extra"]["best_epoch"], state["extra"]["log"]
         scheduler.last_epoch = state["epoch"]
     x_val, y_val = data["val"]
+    patience = cfg["early_stopping"]["patience"]
+    epoch = start - 1
     for epoch in range(start, cfg["epochs"] + 1):
+        if epoch - 1 - best_epoch >= patience:  # cas d'une reprise après l'arrêt
+            epoch -= 1
+            break
         t0 = time.time()
         loss = train_one_epoch(model, loader, optimizer, scaler, criterion, device, dtype, hw["grad_accum_steps"])
         scheduler.step()
@@ -144,7 +150,10 @@ def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> int:
         save_checkpoint(run_dir / "last.pt", model, optimizer, epoch, scaler,
                         extra={"best": best, "best_epoch": best_epoch, "log": log})
         pd.DataFrame(log).to_csv(run_dir / "log.csv", index=False)
-    return best_epoch
+        if epoch - best_epoch >= patience:
+            print(f"Arrêt anticipé à l'epoch {epoch} (meilleure : {best_epoch})", flush=True)
+            break
+    return best_epoch, epoch
 
 
 def evaluate_test(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> dict[str, Any]:
@@ -170,16 +179,17 @@ def main() -> None:
         yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
     data = prepare_data(cfg)
     print(f"Run : {run_dir.name} | train {len(data['y_train'])} images | classes rares {data['rare']}")
-    best_epoch = fit(cfg, data, run_dir)
+    best_epoch, last_epoch = fit(cfg, data, run_dir)
     metrics = evaluate_test(cfg, data, run_dir)
-    metrics.update({"best_epoch": best_epoch})
+    metrics.update({"best_epoch": best_epoch, "last_epoch": last_epoch})
     (run_dir / "test_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print(f"Test : macro-F1 {metrics['macro_f1']:.4f} | balanced acc {metrics['balanced_accuracy']:.4f} | "
           f"rappel rares {metrics['rare_recall']:.4f} [{metrics['rare_recall_ci_low']:.3f}, {metrics['rare_recall_ci_high']:.3f}]")
     if cfg.get("subset") is not None:
         print("Sous-ensemble de debug : résultat non écrit dans", cfg["results_csv"])
         return
-    row = {"experiment": cfg["experiment"], "seed": cfg["seed"], "epochs": cfg["epochs"], "run": run_dir.name,
+    row = {"experiment": cfg["experiment"], "seed": cfg["seed"], "max_epochs": cfg["epochs"],
+           "patience": cfg["early_stopping"]["patience"], "run": run_dir.name,
            **{k: v for k, v in metrics.items() if k != "confusion_matrix"}}
     update_results_csv(ROOT / cfg["results_csv"], row)
 

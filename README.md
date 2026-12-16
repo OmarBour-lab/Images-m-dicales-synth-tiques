@@ -45,12 +45,12 @@ ResNet-18 adapté au 64 × 64 (premier conv 3 × 3 stride 1, sans maxpool, poids
 - (a) sans augmentation ;
 - (b) flips, rotations, jitter de couleur + sur-échantillonnage des classes rares (chaque classe rare tirée en moyenne autant que la classe intermédiaire).
 
-Le meilleur checkpoint est choisi sur le macro-F1 de validation ; le test n'est évalué qu'une fois, avec des IC 95 % par bootstrap.
+Règle commune à toutes les expériences du classifieur (phase 6 comprise) : au plus 50 epochs, **arrêt anticipé** si le macro-F1 de validation ne s'améliore plus pendant 10 epochs, et meilleur checkpoint choisi sur ce même macro-F1 de validation. Le test n'est évalué qu'une fois, sur ce checkpoint, avec des IC 95 % par bootstrap.
 
 ```powershell
 # essai rapide (non écrit dans baseline.csv)
 .venv\Scripts\python -m src.train.train_classifier --config configs/classifier.yaml --variant b --subset 500 --epochs 1
-# série complète : 2 variantes × 3 graines (≈ 10 min par run sur la RTX A500)
+# série complète : 2 variantes × 3 graines (≈ 7 à 13 min par run sur la RTX A500)
 foreach ($v in "a", "b") { foreach ($s in 0, 1, 2) { .venv\Scripts\python -m src.train.train_classifier --config configs/classifier.yaml --variant $v --seed $s } }
 .venv\Scripts\python -m src.eval.summarize results/tables/baseline.csv     # moyenne ± écart-type
 .venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace notebooks/02_baseline.ipynb
@@ -60,9 +60,9 @@ Chaque run écrit dans `runs/<date>_<expérience>_s<graine>/` (config, `log.csv`
 
 Résultats sur le test (moyenne ± écart-type, 3 graines ; détail dans `results/tables/baseline.csv` et `notebooks/02_baseline.ipynb`) :
 
-| Variante | Macro-F1 | Balanced acc. | Rappel classes rares | Rappel dermatofibroma | Rappel vascular lesions |
-|---|---|---|---|---|---|
-| (a) sans augmentation | 0,549 ± 0,006 | 0,532 ± 0,031 | 0,426 ± 0,033 | 0,174 ± 0,043 | 0,678 ± 0,100 |
-| (b) augmentation + sur-échantillonnage | 0,605 ± 0,009 | 0,598 ± 0,008 | 0,683 ± 0,019 | 0,493 ± 0,091 | 0,874 ± 0,053 |
+| Variante | Macro-F1 | Balanced acc. | AUC macro | Rappel classes rares | Rappel dermatofibroma | Rappel vascular lesions | Meilleure epoch |
+|---|---|---|---|---|---|---|---|
+| (a) sans augmentation | 0,545 ± 0,010 | 0,549 ± 0,030 | 0,922 ± 0,014 | 0,514 ± 0,189 | 0,304 ± 0,226 | 0,724 ± 0,158 | 17-29 |
+| (b) augmentation + sur-échantillonnage | 0,642 ± 0,027 | 0,636 ± 0,028 | 0,955 ± 0,002 | 0,715 ± 0,059 | 0,580 ± 0,109 | 0,851 ± 0,087 | 40-46 |
 
 La variante (b) est la référence que les images synthétiques devront battre (phase 6).
