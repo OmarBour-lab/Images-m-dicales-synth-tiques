@@ -1,5 +1,6 @@
 # GAN conditionnel (phase 4) : cDCGAN, spectral norm + discriminateur à projection, perte hinge, EMA du générateur.
-# Plan réduit : un seul run, une graine, budget fixe, pas de réglage d'hyperparamètres.
+# Plan réduit : une graine, budget fixe. Run 1 (n_dis 1, lr 2e-4 / 2e-4) : effondrement de mode
+# (runs/old_cgan_collapse/). Run 2 (relance unique, décision de l'utilisateur) : n_dis 2 + TTUR, suivi de la diversité.
 data_config: configs/data.yaml
 runs_dir: runs
 samples_dir: results/samples/cgan
@@ -22,10 +23,10 @@ model:
 
 batch_size: 64
 optim:
-  lr_g: 0.0002
-  lr_d: 0.0002
+  lr_g: 0.0001            # TTUR : lr de D = 4 × lr de G (run 1 : 2e-4 / 2e-4)
+  lr_d: 0.0004
   betas: [0.0, 0.9]
-  n_dis: 1                # pas du discriminateur par pas du générateur
+  n_dis: 2                # pas du discriminateur par pas du générateur (run 1 : 1)
 ema_decay: 0.999
 use_amp: true             # précision de la config matérielle (bf16 local, fp16 sur T4) ; pertes en fp32
 
@@ -44,6 +45,11 @@ fid:
   n_generated: 2000       # images générées, réparties comme les classes de la validation
   reference_split: val    # images réelles de référence (jamais le test)
   batch_size: 32          # extraction Inception (299 × 299) et génération ; 32 : pic ≈ 0,5 Go (VRAM partagée en local)
+
+diversity:                # suivi à chaque évaluation de la FID (générateur EMA)
+  n_per_class: 16         # écart-type des pixels (0-255) entre 16 images d'une même classe, moyenné sur les pixels
+  abort_epoch: 40         # arrêt du run si, à cette epoch, la diversité moyenne est encore quasi nulle :
+  abort_below: 5.0        # < 5 (réel ≈ 25-30 selon la classe ; run 1 effondré ≈ 1)
 
 outputs:
   n_per_class: 8

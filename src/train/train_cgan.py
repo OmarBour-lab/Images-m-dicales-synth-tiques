@@ -20,7 +20,8 @@ from src.data.dermamnist import ROOT, class_counts, class_names, classes_in_grou
 from src.data.loaders import class_balancing_weights, make_train_loader, subset_indices
 from src.eval.fid import build_inception, cached_features, fid_from_features, inception_features
 from src.eval.samples import save_image_grid, save_loss_curves
-from src.models.cgan import build_cgan, d_hinge_loss, g_hinge_loss, make_ema, sample, to_uint8, update_ema
+from src.models.cgan import (build_cgan, d_hinge_loss, g_hinge_loss, intra_class_diversity, make_ema, sample,
+                              to_uint8, update_ema)
 from src.train.train_classifier import make_run_dir
 from src.utils.checkpoint import load_checkpoint, save_checkpoint
 from src.utils.config import add_common_args, config_from_args, load_yaml
@@ -110,12 +111,18 @@ def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path, device, dtype)
         opt_d.load_state_dict(ex["opt_d"]), sc_d.load_state_dict(ex["sc_d"])
         start, best, best_epoch, log = state["epoch"] + 1, ex["best"], ex["best_epoch"], ex["log"]
     inception = build_inception(device)
+    dv = cfg["diversity"]
+    real_div = intra_class_diversity([data["x_ref"][data["y_ref"] == c][:dv["n_per_class"]] for c in range(g.num_classes)])
+    print("Diversité réelle (validation, par classe) :", np.round(real_div, 1), flush=True)
     for epoch in range(start, cfg["epochs"] + 1):
         t0 = time.time()
         row = {"epoch": epoch, **train_one_epoch(g, d, g_ema, loader, opt_g, opt_d, sc_g, sc_d, device, dtype, cfg)}
-        row["fid"] = np.nan
+        row.update(fid=np.nan, diversity=np.nan, diversity_min=np.nan)
         if epoch % cfg["fid"]["every"] == 0 or epoch == cfg["epochs"]:
             row["fid"] = compute_fid(g_ema, data, cfg, inception, device)
+            div = intra_class_diversity([sample(g_ema, c, dv["n_per_class"], 20_000 + c, device)
+                                         for c in range(g.num_classes)])
+            row.update(diversity=float(div.mean()), diversity_min=float(div.min()))
             if row["fid"] < best:
                 best, best_epoch = row["fid"], epoch
                 save_checkpoint(run_dir / "best.pt", nets, opt_g, epoch, sc_g)
@@ -126,6 +133,10 @@ def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path, device, dtype)
                         extra={"opt_d": opt_d.state_dict(), "sc_d": sc_d.state_dict(), "best": best,
                                "best_epoch": best_epoch, "log": log})
         pd.DataFrame(log).to_csv(run_dir / "log.csv", index=False)
+        if epoch == dv["abort_epoch"] and row["diversity"] < dv["abort_below"]:
+            print(f"ARRÊT : diversité intra-classe {row['diversity']:.2f} < {dv['abort_below']} à l'epoch {epoch} "
+                  "(effondrement de mode persistant)", flush=True)
+            break
     load_checkpoint(run_dir / "best.pt", nets, map_location=device)
     return g_ema, best_epoch, best
 
@@ -146,7 +157,11 @@ def save_outputs(cfg, data, g_ema, run_dir: Path, debug: bool, device) -> None:
     save_image_grid(interp, data["names"], out_dir / "interpolation.png", "cGAN — interpolation latente z0 → z1 (même z par colonne)")
     log = pd.read_csv(run_dir / "log.csv")
     save_loss_curves(log, ["d_loss", "g_loss", "d_real", "d_fake"], fig_dir / "cgan_losses.png", "cGAN — pertes et scores de D")
-    fid = log.dropna(subset=["fid"])[["epoch", "fid"]].assign(hardware=hardware_name(), run=run_dir.name)
+    cols = ["epoch", "fid"] + [c for c in ("diversity", "diversity_min") if c in log]
+    fid = log.dropna(subset=["fid"])[cols].assign(hardware=hardware_name(), run=run_dir.name)
+    if "diversity" in fid:
+        save_loss_curves(fid, ["diversity", "diversity_min"], fig_dir / "cgan_diversity.png",
+                         "cGAN — diversité intra-classe (écart-type des pixels, 16 images / classe)")
     save_loss_curves(fid, ["fid"], fig_dir / "cgan_fid.png", f"cGAN — FID (EMA, référence : {cfg['fid']['reference_split']})")
     fid.to_csv((run_dir if debug else ROOT / cfg["tables_dir"]) / "cgan_fid_curve.csv", index=False)
 

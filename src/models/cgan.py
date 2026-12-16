@@ -95,3 +95,11 @@ def sample(g: Generator, class_id: int, n: int, seed: int, device: torch.device 
         zb = z[i:i + batch_size].to(device)
         out.append(to_uint8(g(zb, torch.full((len(zb),), class_id, dtype=torch.long, device=device))))
     return np.concatenate(out)
+
+
+def intra_class_diversity(images_per_class: list[np.ndarray]) -> np.ndarray:
+    """Diversité par classe : écart-type des pixels (0-255) entre les images d'une classe, moyenné sur les pixels.
+
+    ≈ 0 si toutes les images d'une classe sont identiques (effondrement de mode).
+    """
+    return np.array([imgs.astype(np.float32).std(axis=0).mean() for imgs in images_per_class])

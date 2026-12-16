@@ -3,7 +3,7 @@ import numpy as np
 import torch
 
 from src.eval.fid import fid_from_features
-from src.models.cgan import build_cgan, d_hinge_loss, g_hinge_loss, make_ema, sample, update_ema
+from src.models.cgan import build_cgan, d_hinge_loss, g_hinge_loss, intra_class_diversity, make_ema, sample, update_ema
 
 CFG = {"num_classes": 7, "z_dim": 16, "embed_dim": 8, "g_channels": [32, 16, 16, 8, 8], "d_channels": [8, 16, 16, 32]}
 
@@ -61,3 +61,18 @@ def test_fid_matches_scipy_sqrtm():
     s1, s2 = np.cov(a, rowvar=False), np.cov(b, rowvar=False)
     ref = ((a.mean(0) - b.mean(0)) ** 2).sum() + np.trace(s1 + s2) - 2 * np.trace(linalg.sqrtm(s1 @ s2).real)
     assert np.isclose(fid_from_features(a, b), ref, rtol=1e-6)
+
+
+def test_different_z_give_different_images():
+    torch.manual_seed(0)
+    g, _ = build_cgan(CFG)
+    imgs = sample(g, 3, 8, seed=0)  # 8 z différents, même classe
+    flat = imgs.reshape(8, -1).astype(np.int16)
+    assert all(not np.array_equal(flat[i], flat[j]) for i in range(8) for j in range(i + 1, 8))
+    assert intra_class_diversity([imgs])[0] > 0
+
+
+def test_intra_class_diversity_zero_for_identical_images():
+    img = np.random.default_rng(0).integers(0, 256, size=(1, 8, 8, 3), dtype=np.uint8)
+    div = intra_class_diversity([np.repeat(img, 16, axis=0), np.random.default_rng(1).integers(0, 256, size=(16, 8, 8, 3))])
+    assert div[0] == 0 and div[1] > 50
