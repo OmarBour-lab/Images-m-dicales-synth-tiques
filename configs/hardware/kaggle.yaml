@@ -1,0 +1,9 @@
+# Kaggle : GPU T4 x2 (16 Go chacun). Le T4 ne gère pas bf16 : fp16 + GradScaler.
+# Un run par GPU (CUDA_VISIBLE_DEVICES=0 ou 1) ; le notebook exécute le code dans /tmp/repo et ne garde que /kaggle/working/out.
+name: kaggle
+device: auto            # auto | cuda | cpu
+amp_dtype: fp16         # bf16 | fp16 | fp32
+batch_size: 128
+grad_accum_steps: 1
+num_workers: 2          # 4 cœurs CPU pour 2 runs en parallèle
+vram_target_gb: 15.0

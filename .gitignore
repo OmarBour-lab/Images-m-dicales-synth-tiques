@@ -15,3 +15,6 @@ results/cache/
 
 # Fichiers d'instructions (locaux, non publiés) ; progress.md est versionné
 projet.md
+
+# Sorties téléchargées depuis Kaggle
+kaggle_out/

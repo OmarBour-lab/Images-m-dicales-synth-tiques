@@ -1,0 +1,31 @@
+# Exécution sur Kaggle (T4 x2). Aucune donnée secrète ici : l'authentification passe par le jeton
+# enregistré localement (~/.kaggle/access_token), lu par la CLI kaggle elle-même.
+username: omarbourezgui
+code_dataset: projetimagemed-code       # dataset privé contenant code.zip (scripts/kaggle_push_code.py)
+kernel_prefix: projetimagemed           # notebooks privés : <username>/<kernel_prefix>-<bloc>
+accelerator: NvidiaTeslaT4              # = « GPU T4 x2 » (option --accelerator de `kaggle kernels push`)
+hardware: kaggle                        # configs/hardware/kaggle.yaml
+
+# Fichiers exclus de code.zip en plus du .gitignore (le zip part de `git ls-files`)
+exclude: [results/cache/, kaggle_out/, kaggle/]
+
+# Sorties conservées par le notebook (le reste de /kaggle/working est supprimé)
+keep_patterns: ["*.csv", "*.png", "*.json", "*.yaml", "*.log", "best.pt", "last.pt"]
+
+# Blocs : une liste de commandes par GPU, exécutées en séquence sur ce GPU, les deux GPU en parallèle.
+blocks:
+  test:      # essai de bout en bout (--subset 500 --epochs 1 sur chaque GPU)
+    gpu0:
+      - python -m src.train.train_classifier --config configs/classifier.yaml --variant b --subset 500 --epochs 1 --hardware kaggle
+    gpu1:
+      - python -m src.train.train_cgan --config configs/cgan.yaml --subset 500 --epochs 1 --hardware kaggle
+  cgan:
+    gpu0:
+      - python -m src.train.train_cgan --config configs/cgan.yaml --hardware kaggle
+    gpu1: []
+  phase6_cvae:   # à compléter en phase 6 (AUG-100 × 3 graines + TSTR × 1 graine, CVAE)
+    gpu0: []
+    gpu1: []
+  phase6_cgan:   # à compléter en phase 6 (AUG-100 × 3 graines + TSTR × 1 graine, cGAN)
+    gpu0: []
+    gpu1: []
