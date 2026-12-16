@@ -12,5 +12,8 @@ numpy
 pandas
 matplotlib
 pytest
+torch-fidelity   # poids Inception de référence pour la FID (via torchmetrics)
+kaggle           # CLI Kaggle (authentification par jeton access_token)
+six              # dépendance manquante de kaggle 2.2.5
 nbconvert
 ipykernel

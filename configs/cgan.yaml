@@ -1,0 +1,51 @@
+# GAN conditionnel (phase 4) : cDCGAN, spectral norm + discriminateur à projection, perte hinge, EMA du générateur.
+# Plan réduit : un seul run, une graine, budget fixe, pas de réglage d'hyperparamètres.
+data_config: configs/data.yaml
+runs_dir: runs
+samples_dir: results/samples/cgan
+figures_dir: results/figures
+tables_dir: results/tables
+cache_dir: results/cache
+experiment: cgan
+
+seed: 0
+epochs: 150               # budget fixe (pas d'arrêt anticipé)
+samples_per_epoch: 7007   # une epoch = 7007 images tirées par le sampler (comme le classifieur)
+subset: null              # nb d'images du train pour le debug (--subset 500)
+
+model:
+  num_classes: 7
+  z_dim: 128
+  embed_dim: 128                     # embedding de classe concaténé à z (générateur)
+  g_channels: [512, 256, 128, 64, 32]  # 4 × 4 -> 64 × 64 par upsample (nearest) + conv 3 × 3 (pas de ConvTranspose : damier)
+  d_channels: [64, 128, 256, 512]      # 64 -> 4 par conv 4 × 4 stride 2, spectral norm
+
+batch_size: 64
+optim:
+  lr_g: 0.0002
+  lr_d: 0.0002
+  betas: [0.0, 0.9]
+  n_dis: 1                # pas du discriminateur par pas du générateur
+ema_decay: 0.999
+use_amp: true             # précision de la config matérielle (bf16 local, fp16 sur T4) ; pertes en fp32
+
+normalize:                # images en [-1, 1] (sortie tanh)
+  mean: [0.5, 0.5, 0.5]
+  std: [0.5, 0.5, 0.5]
+
+sampling:
+  class_weight_power: 0.5   # poids d'échantillonnage ∝ 1 / effectif^0.5 (même règle que le CVAE)
+augment:
+  hflip_p: 0.5
+  vflip_p: 0.5
+
+fid:
+  every: 10               # FID toutes les 10 epochs (générateur EMA) ; meilleur checkpoint = FID minimale
+  n_generated: 2000       # images générées, réparties comme les classes de la validation
+  reference_split: val    # images réelles de référence (jamais le test)
+  batch_size: 32          # extraction Inception (299 × 299) et génération ; 32 : pic ≈ 0,5 Go (VRAM partagée en local)
+
+outputs:
+  n_per_class: 8
+  n_interp_steps: 8
+  sample_seed: 1234
