@@ -1,0 +1,8 @@
+# Colab / Kaggle : GPU T4 ou P100 (12-16 Go). Le T4 ne gère pas bf16 nativement.
+name: colab
+device: auto            # auto | cuda | cpu
+amp_dtype: fp16         # bf16 | fp16 | fp32
+batch_size: 256
+grad_accum_steps: 1
+num_workers: 2
+vram_target_gb: 11.0

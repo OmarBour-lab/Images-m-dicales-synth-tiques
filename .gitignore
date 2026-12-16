@@ -1,0 +1,14 @@
+# Environnement
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Données et artefacts lourds
+data/raw/
+checkpoints/
+runs/
+results/cache/
+*.pt
+*.ckpt
+*.npz

@@ -1,0 +1,14 @@
+# torch et torchvision ne sont PAS listés ici :
+# - en local, les installer depuis l'index CUDA de PyTorch (voir README) ;
+# - sur Colab/Kaggle, ils sont déjà fournis.
+# Versions exactes figées en local : requirements-lock.txt
+medmnist>=3.0
+torchmetrics
+scikit-learn
+lpips
+gradio
+pyyaml
+numpy
+pandas
+matplotlib
+pytest

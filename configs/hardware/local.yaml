@@ -1,0 +1,8 @@
+# PC portable : NVIDIA RTX A500 Laptop, 4 Go de VRAM (Ampere)
+name: local
+device: auto            # auto | cuda | cpu
+amp_dtype: bf16         # bf16 | fp16 | fp32
+batch_size: 128
+grad_accum_steps: 1
+num_workers: 2          # Windows : entre 0 et 4
+vram_target_gb: 3.5     # objectif de pic mémoire affiché à chaque epoch
