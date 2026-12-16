@@ -9,7 +9,7 @@ _Dernière mise à jour : 2026-12-16 22:40 — plan réduit (échéance vendredi
 | 1 — Données | ✅ terminée | commit `ca59ac4`, `results/tables/class_counts.csv`, `pytest` 12 passés |
 | 2 — Baseline | 🔄 relance v4 (protocole figé) | v1-v3 archivées (`results/tables/archive/`), v4 en cours (`runs/baseline_v4_series.log`), historique dans `docs/JOURNAL_EXPERIENCES.md` |
 | 3 — CVAE | ✅ terminée | commit `b5da17d`, `runs/20261216-195650_cvae_s0`, `results/samples/cvae/` |
-| 4 — cGAN | 🔄 run unique en cours (effondrement de mode) | `runs/20261216-221903_cgan_s0`, log `runs/cgan_train.log` |
+| 4 — cGAN | ⚠️ run unique terminé, effondrement de mode | `runs/20261216-221903_cgan_s0` (meilleure FID 251,3 à l'epoch 130), `results/samples/cgan/`, `results/tables/cgan_fid_curve.csv` |
 | 5 — Qualité de génération | ⏳ | |
 | 6 — Utilité pour le classifieur | ⏳ | |
 | 7 — Mémorisation | ⏳ | |
@@ -41,7 +41,7 @@ _Dernière mise à jour : 2026-12-16 22:40 — plan réduit (échéance vendredi
 - [x] Phase 2 — `notebooks/02_baseline.ipynb` exécuté → `results/figures/baseline_recall_per_class.png`, `baseline_confusion.png` ; README : section phase 2 et résultats
 
 ## 🔄 En cours
-- [ ] **cGAN, run unique** (`runs/20261216-221903_cgan_s0`, log `runs/cgan_train.log`, 150 epochs, fin prévue ≈ 23:05) : **effondrement de mode** (8 images identiques par classe, FID 436 / 462 / 445 / 367 aux epochs 10 / 20 / 30 / 40 ; contrôle : réel 19,5, bruit 490). Pas de réglage sans accord (plan réduit) : options à proposer, voir le journal
+- [x] **cGAN, run unique** terminé à 23:00 (`runs/20261216-221903_cgan_s0`, log `runs/cgan_train.log`) : meilleure FID **251,3** (epoch 130 ; contrôle : réel 19,5, bruit 490) ; **effondrement de mode jusqu'au bout** (une image par classe), pas de divergence. Pas de relance sans accord : options dans le journal
 - [ ] **Baseline v4** (protocole figé), log `runs/baseline_v4_series.log` : (b) graine 0 faite (macro-F1 0,666, rappel rares 0,636) ; mise en pause à 22:29 (VRAM cumulée 3,8 Go > 3,5 Go pendant la FID du cGAN) ; reprend automatiquement à la fin du cGAN : (b) graine 1 en `--resume` depuis `runs/20261216-222437_baseline_b_s1/last.pt`, puis (b) graine 2, (a) graines 0-2 ; fin prévue ≈ 01:00. Ensuite : `baseline_summary.csv`, notebook 02 (colonnes `best_ckpt_*`, plus de `last_epoch`), README, entrée v4 du journal, commit `exp(classifier)`
 - [x] Protocole figé du classifieur (80 epochs, 7 007 images tirées / epoch, checkpoint final, meilleur de validation en secondaire, colonne `hardware`) : `configs/classifier.yaml`, `src/data/loaders.py`, `src/train/train_classifier.py`, `src/utils/env.py::hardware_name`, test `test_epoch_has_fixed_number_of_samples`
 - [x] v1, v2, v3 archivées dans `results/tables/archive/` (vérifiées run par run contre `test_metrics.json`) ; runs v3 dans `runs/old_80epochs_earlystop/`
