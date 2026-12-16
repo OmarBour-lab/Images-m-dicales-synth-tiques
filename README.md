@@ -66,3 +66,15 @@ Résultats sur le test (moyenne ± écart-type, 3 graines ; détail dans `result
 | (b) augmentation + sur-échantillonnage | 0,642 ± 0,027 | 0,636 ± 0,028 | 0,955 ± 0,002 | 0,715 ± 0,059 | 0,580 ± 0,109 | 0,851 ± 0,087 | 40-46 |
 
 La variante (b) est la référence que les images synthétiques devront battre (phase 6).
+
+## CVAE conditionnel (phase 3)
+
+CVAE 64 × 64 conditionné par la classe (one-hot), latent 128, perte = reconstruction (erreur quadratique sommée) + β·KL, β montant de 0 à 1 sur 20 epochs. μ, log σ² et le KL sont calculés en fp32 sous AMP ; log σ² est borné et le gradient écrêté (une divergence avait eu lieu sans ces garde-fous). Classes échantillonnées avec des poids ∝ 1/√(effectif), flips seulement. Meilleur checkpoint choisi sur la perte de validation ; une seule graine (limite).
+
+```powershell
+.venv\Scripts\python -m src.train.train_cvae --config configs/cvae.yaml --subset 500 --epochs 1   # essai rapide
+.venv\Scripts\python -m src.train.train_cvae --config configs/cvae.yaml                           # ≈ 15 min sur la RTX A500
+.venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace notebooks/03_cvae.ipynb
+```
+
+Sorties : `results/samples/cvae/` (échantillons par classe, reconstructions, interpolation latente ; chaque image générée porte la mention **SYNTHÉTIQUE**) et `results/figures/cvae_losses.png`. Les images sont floues (typique d'un VAE) ; la classe est surtout portée par la couleur et la forme globale.

@@ -81,3 +81,9 @@ def to_eval_tensor(images: np.ndarray, normalize: dict[str, list[float]]) -> tor
     mean = torch.tensor(normalize["mean"]).view(1, 3, 1, 1)
     std = torch.tensor(normalize["std"]).view(1, 3, 1, 1)
     return (x - mean) / std
+
+
+def class_balancing_weights(labels: np.ndarray, power: float) -> np.ndarray:
+    """Poids par image ∝ 1 / effectif(classe)^power (0 = distribution naturelle, 1 = classes équilibrées)."""
+    counts = np.bincount(labels).astype(float)
+    return counts[labels] ** -power

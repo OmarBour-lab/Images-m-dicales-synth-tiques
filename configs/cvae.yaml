@@ -1,0 +1,44 @@
+# CVAE conditionnel (phase 3), 64 × 64, une seule graine (limite notée dans progress.md)
+data_config: configs/data.yaml
+runs_dir: runs
+samples_dir: results/samples/cvae
+figures_dir: results/figures
+experiment: cvae
+
+seed: 0
+epochs: 100               # maximum ; arrêt anticipé possible (early_stopping)
+subset: null              # nb d'images du train pour le debug (--subset 500)
+
+model:
+  num_classes: 7
+  latent_dim: 128
+  channels: [64, 128, 256, 512]   # encodeur 64 -> 32 -> 16 -> 8 -> 4 (décodeur symétrique)
+  logvar_clamp: [-20.0, 5.0]      # bornes de log σ² (stabilité ; en régime normal : -12 à 2)
+
+optim:
+  lr: 0.001
+  betas: [0.9, 0.999]
+  grad_clip_norm: 500.0   # écrêtage des pics (norme typique ≈ 180) ; divergence observée à l'epoch 36 sans écrêtage
+
+loss:
+  beta: 1.0               # poids final du KL (1 = ELBO standard)
+  kl_warmup_epochs: 20    # β monte linéairement de 0 à `beta` ; 0 = pas d'annealing
+  # reconstruction : erreur quadratique sommée sur les pixels (images en [0, 1]), moyenne sur le batch
+
+sampling:
+  class_weight_power: 0.5   # poids d'échantillonnage par classe ∝ 1 / effectif^0.5 (même règle pour le cGAN)
+
+augment:                  # seulement des flips (pas de jitter de couleur pour ne pas déformer les teintes générées)
+  hflip_p: 0.5
+  vflip_p: 0.5
+
+early_stopping:
+  patience: 15            # sur la perte de validation, compté seulement après la fin du warm-up du KL
+
+outputs:
+  n_per_class: 8          # grille d'échantillons : une ligne par classe
+  n_recon_per_class: 4    # paires réel / reconstruction par classe (validation)
+  n_interp_steps: 8       # interpolation latente : une ligne par classe
+  sample_seed: 1234       # graine des grilles (indépendante de la graine d'entraînement)
+
+eval_batch_size: 256
