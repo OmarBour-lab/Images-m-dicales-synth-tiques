@@ -1,15 +1,15 @@
 # Avancement du projet 2 — Images médicales synthétiques
 
-_Dernière mise à jour : 2026-12-16 20:00 — phase en cours : 3 (CVAE) ; relance (b) max 80 epochs_
+_Dernière mise à jour : 2026-12-16 22:40 — plan réduit (échéance vendredi) ; phase 4 (cGAN) et baseline v4 en cours, en local_
 
 ## Vue d'ensemble
 | Phase | Statut | Preuve |
 |---|---|---|
 | 0 — Mise en place | ✅ terminée | commit `4b7d34e`, `python -m src.utils.check_env` → « CUDA utilisable » |
 | 1 — Données | ✅ terminée | commit `ca59ac4`, `results/tables/class_counts.csv`, `pytest` 12 passés |
-| 2 — Baseline | ✅ terminée | commits `382c36c` + `96a43df` (early stopping), `results/tables/baseline.csv` 6 lignes, `pytest` 23 passés | `results/tables/baseline.csv` 6 lignes, `pytest` 23 passés, notebook 02 exécuté |
-| 3 — CVAE | ⏳ | |
-| 4 — cGAN | ⏳ | |
+| 2 — Baseline | 🔄 relance v4 (protocole figé) | v1-v3 archivées (`results/tables/archive/`), v4 en cours (`runs/baseline_v4_series.log`), historique dans `docs/JOURNAL_EXPERIENCES.md` |
+| 3 — CVAE | ✅ terminée | commit `b5da17d`, `runs/20261216-195650_cvae_s0`, `results/samples/cvae/` |
+| 4 — cGAN | 🔄 run unique en cours (effondrement de mode) | `runs/20261216-221903_cgan_s0`, log `runs/cgan_train.log` |
 | 5 — Qualité de génération | ⏳ | |
 | 6 — Utilité pour le classifieur | ⏳ | |
 | 7 — Mémorisation | ⏳ | |
@@ -41,13 +41,34 @@ _Dernière mise à jour : 2026-12-16 20:00 — phase en cours : 3 (CVAE) ; relan
 - [x] Phase 2 — `notebooks/02_baseline.ipynb` exécuté → `results/figures/baseline_recall_per_class.png`, `baseline_confusion.png` ; README : section phase 2 et résultats
 
 ## 🔄 En cours
-- [ ] Relance (b) × 3 graines avec `epochs: 80` (patience 10 inchangée), lancée vers 19:55, log `runs/baseline_b80_series.log` ; anciens runs (b) à 50 epochs dans `runs/old_b_50epochs/` ; les lignes `baseline_b` de `baseline.csv` seront remplacées → puis README, notebook 02, commit `exp(classifier): baseline (b) max 80 epochs`
-- [ ] Phase 3 (plan validé) : `configs/cvae.yaml`, `src/models/cvae.py` (avec fonction d'échantillonnage), `src/utils/watermark.py`, `src/train/train_cvae.py`, tests, notebook 03
+- [ ] **cGAN, run unique** (`runs/20261216-221903_cgan_s0`, log `runs/cgan_train.log`, 150 epochs, fin prévue ≈ 23:05) : **effondrement de mode** (8 images identiques par classe, FID 436 / 462 / 445 / 367 aux epochs 10 / 20 / 30 / 40 ; contrôle : réel 19,5, bruit 490). Pas de réglage sans accord (plan réduit) : options à proposer, voir le journal
+- [ ] **Baseline v4** (protocole figé), log `runs/baseline_v4_series.log` : (b) graine 0 faite (macro-F1 0,666, rappel rares 0,636) ; mise en pause à 22:29 (VRAM cumulée 3,8 Go > 3,5 Go pendant la FID du cGAN) ; reprend automatiquement à la fin du cGAN : (b) graine 1 en `--resume` depuis `runs/20261216-222437_baseline_b_s1/last.pt`, puis (b) graine 2, (a) graines 0-2 ; fin prévue ≈ 01:00. Ensuite : `baseline_summary.csv`, notebook 02 (colonnes `best_ckpt_*`, plus de `last_epoch`), README, entrée v4 du journal, commit `exp(classifier)`
+- [x] Protocole figé du classifieur (80 epochs, 7 007 images tirées / epoch, checkpoint final, meilleur de validation en secondaire, colonne `hardware`) : `configs/classifier.yaml`, `src/data/loaders.py`, `src/train/train_classifier.py`, `src/utils/env.py::hardware_name`, test `test_epoch_has_fixed_number_of_samples`
+- [x] v1, v2, v3 archivées dans `results/tables/archive/` (vérifiées run par run contre `test_metrics.json`) ; runs v3 dans `runs/old_80epochs_earlystop/`
+- [x] Phase 4 — `configs/cgan.yaml`, `src/models/cgan.py`, `src/eval/fid.py` (Inception torchmetrics, cache des features réelles, FID par valeurs propres symétriques : 5,8 s au lieu de 62 s, test contre `scipy.linalg.sqrtm`), `src/train/train_cgan.py`, `tests/test_cgan.py` ; suite complète **40 passés**
+- [x] Kaggle préparé, **non lancé** (compte non vérifié par téléphone) : `configs/kaggle.yaml`, `configs/hardware/kaggle.yaml`, `scripts/kaggle_push_code.py` / `kaggle_run.py` / `kaggle_fetch.py` / `import_kaggle_results.py`, blocs `kaggle/test`, `kaggle/cgan` (+ `phase6_cvae`, `phase6_cgan` à compléter) ; authentification par jeton vérifiée (`kaggle datasets list --mine`) ; liste des fichiers du zip et import testés à blanc
+- [x] `docs/JOURNAL_EXPERIENCES.md` (v1 à v4, CVAE, organisation, plan réduit, Kaggle, cGAN) ; `projet.md` : plan réduit, protocole figé, règle du journal (§9)
+- [x] Phase 3 — `configs/cvae.yaml`, `src/models/cvae.py` (CVAE one-hot, μ / log σ² / KL en fp32, `sample(model, classe, n, graine)`), `src/utils/watermark.py` (bandeau « SYNTHÉTIQUE » sur chaque vignette générée, pas sur les réelles), `src/eval/samples.py` (grilles une ligne par classe, courbes), `src/data/loaders.py::class_balancing_weights` (∝ 1/effectif^0,5), `src/train/train_cvae.py` (sélection sur la perte de val, early stopping patience 15 après warm-up)
+- [x] Phase 3 — `tests/test_cvae.py` : suite complète 30 passés
+- [x] Phase 3 — essais `--subset 500 --epochs 1` puis train complet 4 epochs : perte val 413 → 138, ≈ 7-10 s / epoch (en parallèle de (b)), pic VRAM 0,40 Go
+- [x] Phase 3 — 1er entraînement complet (19:45) : propre jusqu'à l'epoch 34 (meilleure perte val 57,2 : reconstruction 37,3 + KL 19,9), puis **divergence à l'epoch 36** (perte val ≈ 1e17, KL train ≈ 1000), arrêt anticipé à 49 ; archivé dans `runs/old_cvae_diverged/`. Mesure sur le checkpoint : norme du gradient ≈ 180 (max 206), log σ² entre -12 et 1,8
+- [x] Phase 3 — stabilisation : `model.logvar_clamp: [-20, 5]` et `optim.grad_clip_norm: 500` (config), test `test_logvar_is_clamped` ; suite complète 31 passés
+- [x] Phase 3 — 2e entraînement complet (`runs/20261216-195650_cvae_s0`, log `runs/cvae_train.log`) : **stable**, perte val après warm-up entre 51,9 et 60,9 (saut max 3,4 entre epochs), atteint le maximum de 100 epochs (meilleure : 99, perte val 51,9 = reconstruction 32,3 + KL 19,5 ; encore en lente amélioration), pic VRAM 0,40 Go → `results/samples/cvae/` (samples_per_class, reconstructions, interpolation), `results/figures/cvae_losses.png`
+- [x] Phase 3 — `notebooks/03_cvae.ipynb` exécuté (figures en liens vers `results/`) ; README : section phase 3
+- [x] Phase 3 — damier : léger, visible seulement à l'agrandissement ; énergie au pic (π, π) ≈ 75 × celle des images réelles (1,5e-5 contre 2,0e-7) → remplacement des ConvTranspose par upsample + conv 3 × 3 **proposé, non appliqué** (attend l'accord)
+- [x] Phase 3 — contrôle rapide du conditionnement (hors `results/`) : 200 images CVAE / classe classées par (b) graine 0 (`runs/old_b_50epochs/20261216-183402_baseline_b_s0`) → bonne classe : vascular 56,5 %, dermatofibroma 19 %, nevi 98,5 %, autres 0-0,5 % (tout part en nevi). Témoins avec le même classifieur : réel val 39-94 % selon la classe ; reconstructions CVAE de val 0 / 0 / 0,9 / 16,7 / 0 / 99,9 / 71,4 % ; réel val flouté σ = 3 : 0 / 1,9 / 0,9 / 25 / 0 / 99 / 50 % → l'échec vient surtout du **flou** (perte de texture), pas du conditionnement ; la classe passe par la couleur et la forme (vascular)
+- [x] Phase 3 — commit `b5da17d` `feat(cvae)`
 
 ## ⏳ À faire (phase en cours puis suivante)
+- [ ] Phase 5 (FID/KID globaux et par classe, précision/rappel génératifs, taux de bonne classe par (b), grilles réel / CVAE / cGAN)
+- [ ] Phase 6 sur Kaggle après vérification du compte : AUG-100 × 3 graines + TSTR × 1 graine, pour CVAE et cGAN (compléter `blocks.phase6_*` de `configs/kaggle.yaml`, puis bloc `test` de bout en bout)
+- [ ] Phases 7 (mémorisation), 8 (démo Gradio), 9 (README, MODEL_CARD, ETHIQUE, rapport)
 - [ ] Ajouter le remote GitHub et pousser, dès que l'URL du dépôt est fournie
 
 ## ⛔ Blocages et questions pour moi
+- **cGAN : effondrement de mode** → choisir : `n_dis: 2`, ou TTUR (`lr_d 4e-4`, `lr_g 1e-4`), ou garder le run tel quel (voir le journal).
+- **Kaggle** : compte non vérifié par téléphone (SMS non reçu) → pas de GPU Kaggle ; l'utilisateur réessaie le 2026-12-17 au matin.
+- **CVAE, damier** : remplacement des ConvTranspose par upsample + conv 3 × 3 proposé, en attente de décision.
 - Pas de dépôt GitHub pour l'instant : commits locaux sans numéro d'issue (décision du 2026-12-16).
 
 ## 📊 Résultats clés
@@ -63,6 +84,13 @@ AUC macro : (a) 0,922 ± 0,014, (b) 0,955 ± 0,002. Règle : max 50 epochs + ear
 Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,65 selon la graine ; dermatofibroma 0,04 pour la graine 2) ; (b) atteint toujours le maximum de 50 epochs (meilleures epochs 40-46) : c'est le cosinus (lr ≈ 0 à la fin) et non l'early stopping qui termine (b) ; classe de contrôle `actinic keratoses` : 0,460 (a) → 0,490 (b), plus de dégradation (elle venait de l'arrêt à 30 epochs). Première série à 30 epochs fixes (commit `382c36c`) : (b) rappel rares 0,683 ± 0,019, macro-F1 0,605.
 
 ## 🧭 Décisions prises
+- 2026-12-16 — **Repli local cette nuit** (utilisateur) : Kaggle indisponible (compte non vérifié) → baseline v4 et cGAN en local, en parallèle si VRAM cumulée < 3,5 Go, sinon cGAN d'abord ; infrastructure Kaggle préparée sans lancement. Appliqué à 22:29 (pic 3,8 Go) : baseline en pause, reprise après le cGAN.
+- 2026-12-16 — **Plan réduit** (échéance vendredi), détaillé dans `projet.md` §1 bis : un seul run de cGAN sans réglage ; phase 6 = AUG-100 × 3 + TSTR × 1 par modèle (AUG-200 si le temps le permet) ; phase 6 bis et masque de lésion supprimés ; démo simple ; rapport à partir du journal et des CSV ; Kaggle pour les blocs lourds.
+- 2026-12-16 — **Protocole du classifieur figé** (remplace les règles « early stopping » ci-dessous) : 80 epochs fixes, cosinus sur 80, une epoch = 7 007 images tirées par le sampler pour toutes les expériences, évaluation sur le checkpoint final (meilleur de validation en information secondaire), graines 0, 1, 2, colonne `hardware`. Raison : validation trop bruitée (12 et 14 images rares ; (b) graine 1 arrêtée à 32 en v3) et même nombre de mises à jour en phase 6.
+- 2026-12-16 — **Journal des expériences** `docs/JOURNAL_EXPERIENCES.md` : une entrée par série ou incident, au moment où il arrive (règle ajoutée à `projet.md` §9).
+- 2026-12-16 — **Parallélisme GPU** (règle de l'utilisateur) : plusieurs entraînements en même temps autorisés tant que le pic de VRAM cumulé reste < 3,5 Go (vérifier avec `nvidia-smi`), sinon file d'attente. Signaler tout ralentissement anormal (GPU déjà à 83-86 °C). Constat du 2026-12-16 vers 20:00 : (b) + CVAE en parallèle = 2,73 Go, mais bridage thermique logiciel (raison 0x20, horloge SM 1095 / 2100 MHz) et epochs de (b) à 26-38 s au lieu de 14 s.
+- 2026-12-16 — CVAE : ajout de deux garde-fous numériques après une divergence à l'epoch 36 (bornes de log σ² [-20, 5], écrêtage du gradient à 500 ≈ 2,5 × la norme typique) ; les autres hyperparamètres sont inchangés.
+- 2026-12-16 — Mention « SYNTHÉTIQUE » : bandeau rouge sur **chaque vignette générée** (et pas un filigrane global, qui recouvrait aussi les images réelles de la grille des reconstructions). Augmentation du CVAE limitée aux flips (pas de jitter de couleur).
 - 2026-12-16 — **progress.md versionné** (projet.md §9) : retiré du `.gitignore`, commit `docs(progress): session du AAAA-MM-JJ` à chaque fin de session. `projet.md` reste local. Remplace la décision antérieure qui l'excluait de Git.
 - 2026-12-16 — **Classifieur : maximum porté à 80 epochs** (patience 10 et sélection sur le macro-F1 de val inchangées), car (b) atteignait toujours le plafond de 50. Seule (b) est relancée (demande de l'utilisateur) ; (a) reste à 50 epochs max (elle s'arrête à 27-39 de toute façon). Attention : le cosinus est calé sur le maximum, donc (a) et (b) n'ont plus exactement le même calendrier de learning rate.
 - 2026-12-16 — Classifieur **sans pré-entraînement ImageNet** (choix d'implémentation de la phase 2, expliqué à l'utilisateur : reproductibilité, et l'apport du synthétique n'est pas masqué par le pré-entraînement) ; adaptation 64 × 64 = conv1 3 × 3 stride 1, sans maxpool (dernière carte 8 × 8).
@@ -87,9 +115,10 @@ Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,
 - 2026-12-16 — ~~progress.md non versionné~~ (remplacé, voir plus haut) — `projet.md` et `progress.md` ignorés par Git et retirés du suivi (restent en local) — décision de l'utilisateur. Historique réécrit (filter-branch) pour qu'ils n'apparaissent dans aucun commit : phase 0 = `4b7d34e`, gitignore = `d0dd96c` ; le commit `docs(progress)` vide a disparu. Conséquence : le commit `docs(progress)` de fin de session (projet.md §9) ne contient plus progress.md ; les preuves restent les commits de code et les fichiers de résultats.
 
 ## ➡️ Prochaine étape
-Faire valider le plan de la phase 3 (CVAE) proposé en fin de session 3, puis commencer par `configs/cvae.yaml` et `src/models/cvae.py`. Vérifier d'abord l'environnement : `.venv\Scripts\python -m pytest -q` (23 passés attendus).
+Bilan du matin : lire `runs/baseline_v4_series.log` (ligne « série v4 terminée ») et `runs/cgan_train.log` ; `python -m src.eval.summarize results/tables/baseline.csv`, compléter l'entrée v4 et l'entrée cGAN du journal, notebook 02, commit `exp(classifier)`. Faire trancher l'utilisateur sur l'effondrement de mode du cGAN, puis, si Kaggle est vérifié : `.venv\Scripts\python scripts/kaggle_run.py test` puis `kaggle_fetch.py test` (essai de bout en bout).
 
 ## 📓 Journal des sessions
+- 2026-12-16 (5) — Plan réduit (vendredi) ; protocole figé du classifieur et relance v4 ; journal des expériences ; cGAN (FID accélérée) lancé en local, effondrement de mode ; infrastructure Kaggle prête, non lancée (compte non vérifié).
 - 2026-12-16 (3) — Phase 2 : classifieur ResNet-18 64 × 64, métriques par classe + IC bootstrap, série (a)/(b) × 3 graines, commit `382c36c` ; puis règle max 50 epochs + early stopping (patience 10, val macro-F1) et relance. (b) : rappel rares 0,715 ± 0,059 contre 0,514 ± 0,189 pour (a).
 - 2026-12-16 (2) — Phase 1 : DermaMNIST 64 × 64 téléchargé, effectifs et groupes (seuils 2 % / 5 %), tests données, notebook 01, DATASHEET (licence CC BY-NC, IC bootstrap prévus). Commit `ca59ac4`.
 - 2026-12-16 — Phase 0 : venv 3.11 + PyTorch cu128, utilitaires (graines, AMP, configs, checkpoints), configs matérielles, tests (avec et sans GPU), check_env OK sur la RTX A500. Commit `4b7d34e`.
