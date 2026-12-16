@@ -1,0 +1,8 @@
+# Données : DermaMNIST (MedMNIST+), découpage officiel train / val / test
+dataset: dermamnist
+size: 64                  # 64 × 64 en premier ; 128 seulement si le temps GPU le permet
+root: data/raw            # chemin relatif à la racine du dépôt, ignoré par Git
+splits: [train, val, test]
+rare_threshold: 0.02          # classe rare (ciblée) si part du train < 2 %
+intermediate_threshold: 0.05  # classe intermédiaire (contrôle, non ciblée) si part du train < 5 %
+class_counts_csv: results/tables/class_counts.csv

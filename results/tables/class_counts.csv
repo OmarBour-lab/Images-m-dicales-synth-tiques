@@ -1,0 +1,8 @@
+class_id,class_name,train,val,test,total,train_share,group
+0,actinic keratoses and intraepithelial carcinoma,228,33,66,327,0.0325,intermediate
+1,basal cell carcinoma,359,52,103,514,0.0512,common
+2,benign keratosis-like lesions,769,110,220,1099,0.1097,common
+3,dermatofibroma,80,12,23,115,0.0114,rare
+4,melanoma,779,111,223,1113,0.1112,common
+5,melanocytic nevi,4693,671,1341,6705,0.6698,common
+6,vascular lesions,99,14,29,142,0.0141,rare

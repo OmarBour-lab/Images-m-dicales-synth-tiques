@@ -12,3 +12,5 @@ numpy
 pandas
 matplotlib
 pytest
+nbconvert
+ipykernel

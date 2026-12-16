@@ -28,3 +28,13 @@ Sur Colab/Kaggle, PyTorch est déjà fourni : `pip install -r requirements.txt` 
 ## Configuration matérielle
 
 Seul le fichier `configs/hardware/<local|colab>.yaml` change d'une machine à l'autre : device, précision AMP (`bf16` / `fp16` / `fp32`), batch size, accumulation de gradients, workers.
+
+## Données (phase 1)
+
+```powershell
+.venv\Scripts\python data/download.py                  # DermaMNIST 64 × 64 -> data/raw/
+.venv\Scripts\python -m src.data.dermamnist            # effectifs -> results/tables/class_counts.csv
+.venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace notebooks/01_donnees.ipynb
+```
+
+Détails (source, licence, effectifs, classes rares) : `data/DATASHEET.md`.
