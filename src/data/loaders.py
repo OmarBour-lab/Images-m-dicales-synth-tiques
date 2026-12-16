@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
+from torch.utils.data import DataLoader, Dataset, RandomSampler, WeightedRandomSampler
 from torchvision.transforms import v2
 
 
@@ -62,16 +62,23 @@ def make_train_loader(
     batch_size: int,
     num_workers: int,
     weights: np.ndarray | None = None,
+    num_samples: int | None = None,
 ) -> DataLoader:
-    """DataLoader du train : mélange simple, ou tirage pondéré avec remise si `weights` est donné."""
+    """DataLoader du train ; une epoch = `num_samples` images tirées (par défaut, la taille du jeu).
+
+    Sans `weights` : mélange sans remise (permutations successives si `num_samples` dépasse la taille du jeu).
+    Avec `weights` : tirage pondéré avec remise.
+    """
     dataset = ImageArrayDataset(images, labels, transform)
-    sampler = None
+    n = num_samples or len(labels)
     if weights is not None:
-        sampler = WeightedRandomSampler(torch.as_tensor(weights, dtype=torch.double), len(labels), replacement=True)
+        sampler = WeightedRandomSampler(torch.as_tensor(weights, dtype=torch.double), n, replacement=True)
+    else:
+        sampler = RandomSampler(dataset, replacement=False, num_samples=n)
     return DataLoader(
-        dataset, batch_size=batch_size, shuffle=sampler is None, sampler=sampler,
+        dataset, batch_size=batch_size, sampler=sampler,
         num_workers=num_workers, persistent_workers=num_workers > 0, pin_memory=torch.cuda.is_available(),
-        drop_last=len(labels) > batch_size,
+        drop_last=n > batch_size,
     )
 
 

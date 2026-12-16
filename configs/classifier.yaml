@@ -4,8 +4,10 @@ results_csv: results/tables/baseline.csv   # une ligne par (expérience, graine)
 runs_dir: runs
 
 seed: 0
-seeds: [0, 1, 2]          # règle absolue : 3 graines par expérience
-epochs: 50                # maximum ; arrêt anticipé possible (early_stopping)
+# Protocole FIGÉ pour toutes les expériences du classifieur (phases 2 et 6), voir docs/JOURNAL_EXPERIENCES.md
+seeds: [0, 1, 2]          # 3 graines pour toutes les expériences (plan réduit)
+epochs: 80                # budget fixe, sans arrêt anticipé ; cosinus sur 80 epochs
+samples_per_epoch: 7007   # une epoch = 7007 images tirées par le sampler (= une epoch de (b)), quel que soit le jeu
 subset: null              # nb d'images du train pour le debug (--subset 500)
 
 model:
@@ -15,16 +17,16 @@ model:
 optim:
   lr: 0.001
   weight_decay: 0.0005
-  scheduler: cosine       # décroissance cosinus calée sur le maximum d'epochs
+  scheduler: cosine       # décroissance cosinus sur les 80 epochs
   label_smoothing: 0.0
 
 normalize:                # appliqué après passage en [0, 1]
   mean: [0.5, 0.5, 0.5]
   std: [0.5, 0.5, 0.5]
 
-selection_metric: macro_f1   # choix du meilleur checkpoint sur la validation (jamais sur le test)
-early_stopping:
-  patience: 10               # arrêt si selection_metric (val) ne s'améliore plus pendant 10 epochs
+# Évaluation principale : checkpoint FINAL (fin du cosinus). Le meilleur checkpoint selon la métrique
+# ci-dessous (validation, jamais le test) est aussi gardé, comme information secondaire seulement.
+selection_metric: macro_f1
 
 eval:
   bootstrap_samples: 1000    # IC 95 % par bootstrap sur le test

@@ -42,6 +42,11 @@ def make_grad_scaler(device: torch.device, dtype: torch.dtype) -> torch.amp.Grad
     return torch.amp.GradScaler(device.type, enabled=enabled)
 
 
+def hardware_name() -> str:
+    """Nom du GPU utilisé (colonne `hardware` des CSV de résultats), ou `cpu`."""
+    return torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
+
+
 def peak_memory_gb(reset: bool = True) -> float:
     """Pic de mémoire GPU allouée (Go) depuis le dernier reset ; 0 sans GPU."""
     if not torch.cuda.is_available():

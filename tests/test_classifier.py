@@ -89,3 +89,13 @@ def test_summarize_mean_std_per_experiment():
     s = summarize(df, ["macro_f1"]).set_index("experiment")
     assert s.loc["a", "n_seeds"] == 3
     assert np.isclose(s.loc["a", "macro_f1_mean"], 0.2) and np.isclose(s.loc["a", "macro_f1_std"], 0.1)
+
+
+@pytest.mark.parametrize("use_weights", [False, True])
+def test_epoch_has_fixed_number_of_samples(use_weights):
+    labels = np.array([0] * 80 + [1] * 20)
+    imgs = np.zeros((100, 8, 8, 3), dtype=np.uint8)
+    w = oversampling_weights(labels, rare=[1], target_count=80) if use_weights else None
+    loader = make_train_loader(imgs, labels, build_transform(None, NORM), 50, 0, w, num_samples=250)
+    sizes = [len(y) for _, y in loader]
+    assert sum(sizes) == 250 and len(sizes) == 5  # même nombre de mises à jour quel que soit le jeu

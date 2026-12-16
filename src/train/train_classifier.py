@@ -1,7 +1,11 @@
 """Entraîne le classifieur de référence sur les images réelles (phase 2).
 
+Protocole figé : budget fixe de `epochs` epochs de `samples_per_epoch` images, cosinus sur tout le budget,
+évaluation principale sur le checkpoint final ; le meilleur checkpoint (macro-F1 de validation) est une
+information secondaire (colonnes `best_ckpt_*`).
+
 Usage : .venv\\Scripts\\python -m src.train.train_classifier --config configs/classifier.yaml --variant b --seed 0
-Debug : ajouter `--subset 500 --epochs 1` (le résultat n'est alors pas écrit dans `results_csv`).
+Debug : ajouter `--subset 500 --epochs 1` (epoch = taille du sous-ensemble ; résultat non écrit dans `results_csv`).
 Écrit dans `runs/<date>_<expérience>_s<graine>/` : config, log.csv, last.pt, best.pt, test_metrics.json.
 """
 import argparse
@@ -23,10 +27,11 @@ from src.eval.metrics import bootstrap_ci, classification_metrics
 from src.models.classifier import build_classifier
 from src.utils.checkpoint import load_checkpoint, save_checkpoint
 from src.utils.config import add_common_args, config_from_args, load_yaml
-from src.utils.env import autocast, get_device, make_grad_scaler, peak_memory_gb, resolve_amp_dtype
+from src.utils.env import autocast, get_device, hardware_name, make_grad_scaler, peak_memory_gb, resolve_amp_dtype
 from src.utils.seed import set_seed
 
 CI_KEYS = ["macro_f1", "rare_recall", "rare_f1", "balanced_accuracy"]
+SECONDARY_KEYS = ["macro_f1", "balanced_accuracy", "rare_recall", "rare_f1"]  # meilleur checkpoint (val)
 
 
 def parse_config() -> dict[str, Any]:
@@ -82,7 +87,8 @@ def train_one_epoch(model, loader, optimizer, scaler, criterion, device, dtype, 
 
 
 def prepare_data(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Splits officiels en RAM, sous-ensemble éventuel du train, classes rares, poids de sur-échantillonnage."""
+    """Splits officiels en RAM, sous-ensemble éventuel du train, classes rares, poids de sur-échantillonnage,
+    taille d'une epoch."""
     data_cfg = load_yaml(ROOT / cfg["data_config"])
     counts = class_counts(data_cfg)
     rare = classes_in_group(counts, "rare")
@@ -95,7 +101,9 @@ def prepare_data(cfg: dict[str, Any]) -> dict[str, Any]:
         target = np.bincount(y_train, minlength=len(counts))[group].mean()
         weights = oversampling_weights(y_train, rare, target)
     splits = {s: load_split(data_cfg, s) for s in ("val", "test")}
-    return {"rare": rare, "x_train": x_train, "y_train": y_train, "weights": weights,
+    # epoch de taille fixe ; en debug (--subset), une epoch = la taille du sous-ensemble
+    samples_per_epoch = len(y_train) if cfg.get("subset") is not None else cfg["samples_per_epoch"]
+    return {"rare": rare, "x_train": x_train, "y_train": y_train, "weights": weights, "samples_per_epoch": samples_per_epoch,
             "val": (to_eval_tensor(splits["val"][0], cfg["normalize"]), splits["val"][1]),
             "test": (to_eval_tensor(splits["test"][0], cfg["normalize"]), splits["test"][1])}
 
@@ -110,9 +118,9 @@ def update_results_csv(path: Path, row: dict[str, Any]) -> None:
     df.to_csv(path, index=False)
 
 
-def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> tuple[int, int]:
-    """Boucle d'entraînement : au plus `epochs` epochs, arrêt anticipé si la métrique de sélection
-    (validation) ne s'améliore plus pendant `patience` epochs ; renvoie (meilleure epoch, dernière epoch)."""
+def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> int:
+    """Budget fixe de `epochs` epochs (pas d'arrêt anticipé) ; garde `last.pt` (final) et `best.pt`
+    (meilleur macro-F1 de validation, information secondaire) ; renvoie l'epoch du meilleur checkpoint."""
     hw = cfg["hardware"]
     device = get_device(hw["device"])
     dtype = resolve_amp_dtype(hw["amp_dtype"], device)
@@ -122,25 +130,20 @@ def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> tuple[int, 
     scaler = make_grad_scaler(device, dtype)
     criterion = nn.CrossEntropyLoss(label_smoothing=cfg["optim"]["label_smoothing"])
     loader = make_train_loader(data["x_train"], data["y_train"], build_transform(cfg["augment"], cfg["normalize"]),
-                               hw["batch_size"], hw["num_workers"], data["weights"])
+                               hw["batch_size"], hw["num_workers"], data["weights"], data["samples_per_epoch"])
     start, best, best_epoch, log = 1, -1.0, 0, []
     if cfg.get("resume"):
         state = load_checkpoint(cfg["resume"], model, optimizer, scaler, map_location=device)
         start, best, best_epoch, log = state["epoch"] + 1, state["extra"]["best"], state["extra"]["best_epoch"], state["extra"]["log"]
         scheduler.last_epoch = state["epoch"]
     x_val, y_val = data["val"]
-    patience = cfg["early_stopping"]["patience"]
-    epoch = start - 1
     for epoch in range(start, cfg["epochs"] + 1):
-        if epoch - 1 - best_epoch >= patience:  # cas d'une reprise après l'arrêt
-            epoch -= 1
-            break
         t0 = time.time()
         loss = train_one_epoch(model, loader, optimizer, scaler, criterion, device, dtype, hw["grad_accum_steps"])
         scheduler.step()
         val = classification_metrics(y_val, predict(model, x_val, cfg["eval"]["eval_batch_size"], device, dtype), data["rare"])
         score = val[cfg["selection_metric"]]
-        log.append({"epoch": epoch, "train_loss": loss, "val_macro_f1": val["macro_f1"],
+        log.append({"epoch": epoch, "lr": scheduler.get_last_lr()[0], "train_loss": loss, "val_macro_f1": val["macro_f1"],
                     "val_balanced_accuracy": val["balanced_accuracy"], "val_rare_recall": val["rare_recall"],
                     "seconds": time.time() - t0, "peak_vram_gb": peak_memory_gb()})
         print(" | ".join(f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v}" for k, v in log[-1].items()), flush=True)
@@ -150,24 +153,22 @@ def fit(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> tuple[int, 
         save_checkpoint(run_dir / "last.pt", model, optimizer, epoch, scaler,
                         extra={"best": best, "best_epoch": best_epoch, "log": log})
         pd.DataFrame(log).to_csv(run_dir / "log.csv", index=False)
-        if epoch - best_epoch >= patience:
-            print(f"Arrêt anticipé à l'epoch {epoch} (meilleure : {best_epoch})", flush=True)
-            break
-    return best_epoch, epoch
+    return best_epoch
 
 
-def evaluate_test(cfg: dict[str, Any], data: dict[str, Any], run_dir: Path) -> dict[str, Any]:
-    """Recharge le meilleur checkpoint et l'évalue une seule fois sur le test, avec IC par bootstrap."""
+def evaluate_test(cfg: dict[str, Any], data: dict[str, Any], ckpt: Path, with_ci: bool) -> dict[str, Any]:
+    """Évalue un checkpoint sur le test (avec IC par bootstrap si `with_ci`)."""
     device = get_device(cfg["hardware"]["device"])
     dtype = resolve_amp_dtype(cfg["hardware"]["amp_dtype"], device)
     model = build_classifier(cfg["model"]).to(device)
-    load_checkpoint(run_dir / "best.pt", model, map_location=device)
+    load_checkpoint(ckpt, model, map_location=device)
     x_test, y_test = data["test"]
     probs = predict(model, x_test, cfg["eval"]["eval_batch_size"], device, dtype)
-    np.savez_compressed(run_dir / "test_predictions.npz", probs=probs, labels=y_test)
     metrics = classification_metrics(y_test, probs, data["rare"])
-    metrics.update(bootstrap_ci(y_test, probs, data["rare"], CI_KEYS, cfg["eval"]["bootstrap_samples"],
-                                cfg["eval"]["ci_level"], cfg["seed"]))
+    if with_ci:
+        np.savez_compressed(ckpt.parent / "test_predictions.npz", probs=probs, labels=y_test)
+        metrics.update(bootstrap_ci(y_test, probs, data["rare"], CI_KEYS, cfg["eval"]["bootstrap_samples"],
+                                    cfg["eval"]["ci_level"], cfg["seed"]))
     return metrics
 
 
@@ -178,18 +179,22 @@ def main() -> None:
     with open(run_dir / "config.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
     data = prepare_data(cfg)
-    print(f"Run : {run_dir.name} | train {len(data['y_train'])} images | classes rares {data['rare']}")
-    best_epoch, last_epoch = fit(cfg, data, run_dir)
-    metrics = evaluate_test(cfg, data, run_dir)
-    metrics.update({"best_epoch": best_epoch, "last_epoch": last_epoch})
+    print(f"Run : {run_dir.name} | train {len(data['y_train'])} images | {data['samples_per_epoch']} images / epoch | "
+          f"classes rares {data['rare']}")
+    best_epoch = fit(cfg, data, run_dir)
+    metrics = evaluate_test(cfg, data, run_dir / "last.pt", with_ci=True)  # évaluation principale : checkpoint final
+    secondary = evaluate_test(cfg, data, run_dir / "best.pt", with_ci=False)
+    metrics.update({"best_epoch": best_epoch, **{f"best_ckpt_{k}": secondary[k] for k in SECONDARY_KEYS}})
     (run_dir / "test_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
-    print(f"Test : macro-F1 {metrics['macro_f1']:.4f} | balanced acc {metrics['balanced_accuracy']:.4f} | "
-          f"rappel rares {metrics['rare_recall']:.4f} [{metrics['rare_recall_ci_low']:.3f}, {metrics['rare_recall_ci_high']:.3f}]")
+    print(f"Test (final) : macro-F1 {metrics['macro_f1']:.4f} | balanced acc {metrics['balanced_accuracy']:.4f} | "
+          f"rappel rares {metrics['rare_recall']:.4f} [{metrics['rare_recall_ci_low']:.3f}, {metrics['rare_recall_ci_high']:.3f}] | "
+          f"meilleur checkpoint (epoch {best_epoch}) : macro-F1 {secondary['macro_f1']:.4f}")
     if cfg.get("subset") is not None:
         print("Sous-ensemble de debug : résultat non écrit dans", cfg["results_csv"])
         return
-    row = {"experiment": cfg["experiment"], "seed": cfg["seed"], "max_epochs": cfg["epochs"],
-           "patience": cfg["early_stopping"]["patience"], "run": run_dir.name,
+    row = {"experiment": cfg["experiment"], "seed": cfg["seed"], "epochs": cfg["epochs"],
+           "samples_per_epoch": data["samples_per_epoch"], "checkpoint": "final", "hardware": hardware_name(),
+           "run": run_dir.name,
            **{k: v for k, v in metrics.items() if k != "confusion_matrix"}}
     update_results_csv(ROOT / cfg["results_csv"], row)
 
