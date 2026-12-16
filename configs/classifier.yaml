@@ -1,0 +1,49 @@
+# Classifieur de référence (phase 2) : ResNet-18 adapté au 64 × 64, le même pour toutes les expériences
+data_config: configs/data.yaml
+results_csv: results/tables/baseline.csv   # une ligne par (expérience, graine)
+runs_dir: runs
+
+seed: 0
+seeds: [0, 1, 2]          # règle absolue : 3 graines par expérience
+epochs: 30
+subset: null              # nb d'images du train pour le debug (--subset 500)
+
+model:
+  name: resnet18_64       # conv1 3 × 3 stride 1, sans maxpool, poids aléatoires
+  num_classes: 7
+
+optim:
+  lr: 0.001
+  weight_decay: 0.0005
+  scheduler: cosine       # décroissance cosinus sur toutes les epochs
+  label_smoothing: 0.0
+
+normalize:                # appliqué après passage en [0, 1]
+  mean: [0.5, 0.5, 0.5]
+  std: [0.5, 0.5, 0.5]
+
+selection_metric: macro_f1   # choix du meilleur checkpoint sur la validation (jamais sur le test)
+
+eval:
+  bootstrap_samples: 1000    # IC 95 % par bootstrap sur le test
+  ci_level: 0.95
+  eval_batch_size: 256
+
+# Variantes de la baseline (--variant a|b)
+variants:
+  a:                      # (a) réel, sans augmentation
+    experiment: baseline_a
+    augment: null
+    oversample: null
+  b:                      # (b) réel + augmentation classique + sur-échantillonnage des classes rares
+    experiment: baseline_b
+    augment:
+      hflip_p: 0.5
+      vflip_p: 0.5
+      rotation_deg: 20
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.2
+      hue: 0.02
+    oversample:
+      target_group: intermediate   # chaque classe rare tirée en moyenne autant que la classe intermédiaire

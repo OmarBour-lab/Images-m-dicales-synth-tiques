@@ -38,3 +38,31 @@ Seul le fichier `configs/hardware/<local|colab>.yaml` change d'une machine à l'
 ```
 
 Détails (source, licence, effectifs, classes rares) : `data/DATASHEET.md`.
+
+## Classifieur de référence (phase 2)
+
+ResNet-18 adapté au 64 × 64 (premier conv 3 × 3 stride 1, sans maxpool, poids aléatoires), le même pour toutes les expériences. Deux variantes entraînées sur les images réelles uniquement :
+- (a) sans augmentation ;
+- (b) flips, rotations, jitter de couleur + sur-échantillonnage des classes rares (chaque classe rare tirée en moyenne autant que la classe intermédiaire).
+
+Le meilleur checkpoint est choisi sur le macro-F1 de validation ; le test n'est évalué qu'une fois, avec des IC 95 % par bootstrap.
+
+```powershell
+# essai rapide (non écrit dans baseline.csv)
+.venv\Scripts\python -m src.train.train_classifier --config configs/classifier.yaml --variant b --subset 500 --epochs 1
+# série complète : 2 variantes × 3 graines (≈ 10 min par run sur la RTX A500)
+foreach ($v in "a", "b") { foreach ($s in 0, 1, 2) { .venv\Scripts\python -m src.train.train_classifier --config configs/classifier.yaml --variant $v --seed $s } }
+.venv\Scripts\python -m src.eval.summarize results/tables/baseline.csv     # moyenne ± écart-type
+.venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace notebooks/02_baseline.ipynb
+```
+
+Chaque run écrit dans `runs/<date>_<expérience>_s<graine>/` (config, `log.csv`, `best.pt`, `last.pt`, `test_metrics.json`) ; reprise avec `--resume runs/<run>/last.pt`.
+
+Résultats sur le test (moyenne ± écart-type, 3 graines ; détail dans `results/tables/baseline.csv` et `notebooks/02_baseline.ipynb`) :
+
+| Variante | Macro-F1 | Balanced acc. | Rappel classes rares | Rappel dermatofibroma | Rappel vascular lesions |
+|---|---|---|---|---|---|
+| (a) sans augmentation | 0,549 ± 0,006 | 0,532 ± 0,031 | 0,426 ± 0,033 | 0,174 ± 0,043 | 0,678 ± 0,100 |
+| (b) augmentation + sur-échantillonnage | 0,605 ± 0,009 | 0,598 ± 0,008 | 0,683 ± 0,019 | 0,493 ± 0,091 | 0,874 ± 0,053 |
+
+La variante (b) est la référence que les images synthétiques devront battre (phase 6).
