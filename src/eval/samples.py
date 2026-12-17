@@ -18,6 +18,7 @@ def save_image_grid(
     title: str,
     col_titles: list[str] | None = None,
     synthetic_cols: list[bool] | None = None,
+    title_note: bool = True,
 ) -> None:
     """Enregistre une grille : `rows[i]` = images uint8 (n, H, W, 3) de la ligne i.
 
@@ -39,7 +40,7 @@ def save_image_grid(
             if i == 0 and col_titles:
                 ax.set_title(col_titles[j], fontsize=8)
         axes[i, 0].set_ylabel(label, rotation=0, ha="right", va="center", fontsize=8)
-    fig.suptitle(f"{title} — images {SYNTHETIC_LABEL}S marquées")
+    fig.suptitle(f"{title} — images {SYNTHETIC_LABEL}S marquées" if title_note else title)
     fig.tight_layout()
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=120)

@@ -11,3 +11,8 @@ control_class: 5                  # classe majoritaire (nævus), pour comparaiso
 n_pairs: 10
 tables_dir: results/tables
 figures_dir: results/figures/memorization
+near_duplicates:                  # src/eval/near_duplicates.py (quasi-doublons test → train)
+  threshold: 0.025                # quasi-doublons quasi certains (même photo ou presque) ; trou de la distribution vers 0,025-0,03
+  impact_thresholds: [0.025, 0.08]  # 0,08 : seuil large (inspection visuelle : surtout la même lésion en dessous)
+  thresholds: [0.01, 0.025, 0.05]
+  bands: [0.0, 0.01, 0.025, 0.04, 0.06, 0.1]
