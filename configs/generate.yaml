@@ -1,0 +1,20 @@
+# Génération des images synthétiques (phases 5 à 8). Les fichiers produits ne portent PAS de bandeau
+# « SYNTHÉTIQUE » (ce sont des données d'entraînement) ; le bandeau est ajouté à l'affichage seulement.
+data_config: configs/data.yaml
+out_dir: data/synthetic         # data/synthetic/<modèle>/{rare,tstr}.npz (ignoré par Git : *.npz)
+batch_size: 256
+
+generators:
+  cvae:
+    config: configs/cvae.yaml
+    checkpoint: runs/20261216-195650_cvae_s0/best.pt   # epoch 99, perte val 51,9
+  cgan:
+    config: configs/cgan.yaml
+    checkpoint: runs/20261217-011158_cgan_s0/best.pt   # epoch 130, FID 90,8 (générateur EMA)
+
+# rare.npz : classes rares seulement, `rare_multiplier_max` × effectif réel du train par classe
+# (AUG-100 prend les premières 1 × effectif, AUG-200 les 2 × effectif). Graine = seed_rare + classe.
+rare_multiplier_max: 2
+seed_rare: 100000
+# tstr.npz : toutes les classes, mêmes effectifs que le train réel. Graine = seed_tstr + classe.
+seed_tstr: 200000

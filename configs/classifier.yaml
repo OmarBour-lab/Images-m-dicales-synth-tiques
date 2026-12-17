@@ -41,7 +41,7 @@ variants:
     oversample: null
   b:                      # (b) réel + augmentation classique + sur-échantillonnage des classes rares
     experiment: baseline_b
-    augment:
+    augment: &augment_b
       hflip_p: 0.5
       vflip_p: 0.5
       rotation_deg: 20
@@ -49,5 +49,26 @@ variants:
       contrast: 0.2
       saturation: 0.2
       hue: 0.02
-    oversample:
+    oversample: &oversample_b
       target_group: intermediate   # chaque classe rare tirée en moyenne autant que la classe intermédiaire
+  # Phase 6 (--generator cvae|cgan) : recette de (b) inchangée (augmentations, sur-échantillonnage, budget fixe,
+  # checkpoint final) + images synthétiques lues dans data/synthetic/<générateur>/ (src/generate.py), train seulement.
+  # Le sur-échantillonnage porte sur la classe entière (réel + synthétique) : chaque classe rare reste tirée en
+  # moyenne autant que la classe intermédiaire ; le synthétique remplace une partie des répétitions d'images réelles.
+  aug100:                 # + 1 × l'effectif réel de chaque classe rare, en images synthétiques
+    experiment: aug100
+    augment: *augment_b
+    oversample: *oversample_b
+    synthetic: {file: rare.npz, mode: add, multiplier: 1}
+  aug200:                 # + 2 × l'effectif réel de chaque classe rare
+    experiment: aug200
+    augment: *augment_b
+    oversample: *oversample_b
+    synthetic: {file: rare.npz, mode: add, multiplier: 2}
+  tstr:                   # synthétique uniquement (toutes les classes, effectifs du train réel), test réel
+    experiment: tstr
+    augment: *augment_b
+    oversample: *oversample_b
+    synthetic: {file: tstr.npz, mode: replace}
+
+synthetic_dir: data/synthetic

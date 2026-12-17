@@ -29,6 +29,11 @@ def repo_files(exclude: list[str]) -> list[str]:
     return [f for f in out if (ROOT / f).is_file() and not any(f.startswith(e) for e in exclude)]
 
 
+def extra_files(include: list[str]) -> list[str]:
+    """Fichiers ignorés par Git mais nécessaires sur Kaggle (ex. images synthétiques de data/synthetic/)."""
+    return [p.relative_to(ROOT).as_posix() for d in include for p in sorted((ROOT / d).rglob("*")) if p.is_file()]
+
+
 def kaggle(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([KAGGLE, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
@@ -47,7 +52,7 @@ def wait_ready(dataset_id: str, timeout_s: int = 600) -> None:
 def push_code(message: str) -> str:
     cfg = load_cfg()
     dataset_id = f"{cfg['username']}/{cfg['code_dataset']}"
-    files = repo_files(cfg["exclude"])
+    files = repo_files(cfg["exclude"]) + extra_files(cfg.get("include", []))
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         with zipfile.ZipFile(tmp / "code.zip", "w", zipfile.ZIP_DEFLATED) as zf:

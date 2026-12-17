@@ -37,12 +37,37 @@ SECONDARY_KEYS = ["macro_f1", "balanced_accuracy", "rare_recall", "rare_f1"]  # 
 def parse_config() -> dict[str, Any]:
     """Config de base + variante choisie (`--variant`) + config matérielle + surcharges CLI."""
     parser = add_common_args(argparse.ArgumentParser(description=__doc__))
-    parser.add_argument("--variant", required=True, help="Clé de `variants` dans la config (a | b)")
+    parser.add_argument("--variant", required=True, help="Clé de `variants` dans la config (a | b | aug100 | aug200 | tstr)")
+    parser.add_argument("--generator", default=None, help="cvae | cgan (variantes avec images synthétiques)")
+    parser.add_argument("--results-csv", default=None, help="Remplace `results_csv` (ex. results/tables/utility.csv)")
     args = parser.parse_args()
     cfg = config_from_args(args)
     cfg.update(cfg.pop("variants")[args.variant])
     cfg["variant"] = args.variant
+    if args.results_csv:
+        cfg["results_csv"] = args.results_csv
+    if cfg.get("synthetic"):
+        if args.generator is None:
+            parser.error(f"--generator est obligatoire pour la variante {args.variant}")
+        cfg["generator"] = args.generator
+        cfg["experiment"] = f"{cfg['experiment']}_{args.generator}"
     return cfg
+
+
+def add_synthetic(cfg: dict[str, Any], x_train: np.ndarray, y_train: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Train de la phase 6 : ajoute (mode `add`) `multiplier` × l'effectif réel de chaque classe présente dans le
+    fichier synthétique, ou remplace le train (mode `replace`, TSTR). Ne touche jamais la validation ni le test."""
+    syn = cfg["synthetic"]
+    with np.load(ROOT / cfg["synthetic_dir"] / cfg["generator"] / syn["file"]) as f:
+        x_syn, y_syn = f["images"], f["labels"]
+    if syn["mode"] == "replace":
+        idx = subset_indices(len(y_syn), cfg.get("subset"), cfg["seed"])
+        return x_syn[idx], y_syn[idx]
+    real = np.bincount(y_train, minlength=y_syn.max() + 1)
+    keep = np.concatenate([np.flatnonzero(y_syn == c)[: syn["multiplier"] * real[c]] for c in np.unique(y_syn)])
+    if any((y_syn[keep] == c).sum() < syn["multiplier"] * real[c] for c in np.unique(y_syn)):
+        raise ValueError("Pas assez d'images synthétiques : relancer src.generate avec un multiplicateur plus grand")
+    return np.concatenate([x_train, x_syn[keep]]), np.concatenate([y_train, y_syn[keep]])
 
 
 def make_run_dir(cfg: dict[str, Any]) -> Path:
@@ -95,6 +120,9 @@ def prepare_data(cfg: dict[str, Any]) -> dict[str, Any]:
     x_train, y_train = load_split(data_cfg, "train")
     idx = subset_indices(len(y_train), cfg.get("subset"), cfg["seed"])
     x_train, y_train = x_train[idx], y_train[idx]
+    n_real = len(y_train)
+    if cfg.get("synthetic"):
+        x_train, y_train = add_synthetic(cfg, x_train, y_train)
     weights = None
     if cfg["oversample"]:
         group = classes_in_group(counts, cfg["oversample"]["target_group"])
@@ -103,7 +131,8 @@ def prepare_data(cfg: dict[str, Any]) -> dict[str, Any]:
     splits = {s: load_split(data_cfg, s) for s in ("val", "test")}
     # epoch de taille fixe ; en debug (--subset), une epoch = la taille du sous-ensemble
     samples_per_epoch = len(y_train) if cfg.get("subset") is not None else cfg["samples_per_epoch"]
-    return {"rare": rare, "x_train": x_train, "y_train": y_train, "weights": weights, "samples_per_epoch": samples_per_epoch,
+    n_synthetic = len(y_train) if cfg.get("synthetic", {}).get("mode") == "replace" else len(y_train) - n_real
+    return {"rare": rare, "n_synthetic": n_synthetic, "x_train": x_train, "y_train": y_train, "weights": weights, "samples_per_epoch": samples_per_epoch,
             "val": (to_eval_tensor(splits["val"][0], cfg["normalize"]), splits["val"][1]),
             "test": (to_eval_tensor(splits["test"][0], cfg["normalize"]), splits["test"][1])}
 
@@ -179,7 +208,8 @@ def main() -> None:
     with open(run_dir / "config.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
     data = prepare_data(cfg)
-    print(f"Run : {run_dir.name} | train {len(data['y_train'])} images | {data['samples_per_epoch']} images / epoch | "
+    print(f"Run : {run_dir.name} | train {len(data['y_train'])} images (dont {data['n_synthetic']} synthétiques, "
+          f"effectifs {np.bincount(data['y_train']).tolist()}) | {data['samples_per_epoch']} images / epoch | "
           f"classes rares {data['rare']}")
     best_epoch = fit(cfg, data, run_dir)
     metrics = evaluate_test(cfg, data, run_dir / "last.pt", with_ci=True)  # évaluation principale : checkpoint final
@@ -194,6 +224,7 @@ def main() -> None:
         return
     row = {"experiment": cfg["experiment"], "seed": cfg["seed"], "epochs": cfg["epochs"],
            "samples_per_epoch": data["samples_per_epoch"], "checkpoint": "final", "hardware": hardware_name(),
+           "generator": cfg.get("generator", "none"), "n_synthetic": data["n_synthetic"],
            "run": run_dir.name,
            **{k: v for k, v in metrics.items() if k != "confusion_matrix"}}
     update_results_csv(ROOT / cfg["results_csv"], row)

@@ -9,8 +9,13 @@ hardware: kaggle                        # configs/hardware/kaggle.yaml
 # Fichiers exclus de code.zip en plus du .gitignore (le zip part de `git ls-files`)
 exclude: [results/cache/, kaggle_out/, kaggle/]
 
-# Sorties conservées par le notebook (le reste de /kaggle/working est supprimé)
-keep_patterns: ["*.csv", "*.png", "*.json", "*.yaml", "*.log", "best.pt", "last.pt"]
+# Fichiers ignorés par Git mais ajoutés à code.zip : images synthétiques de la phase 6 (src/generate.py)
+include: [data/synthetic/]
+
+# Sorties conservées par le notebook (le reste de /kaggle/working est supprimé). Phase 6 : pas de checkpoint du
+# classifieur (≈ 45 Mo chacun, inutiles ensuite) ; les prédictions du test servent au bootstrap apparié.
+# (Bloc cgan du 2026-12-16 : "best.pt" et "last.pt" étaient conservés.)
+keep_patterns: ["*.csv", "*.png", "*.json", "*.yaml", "*.log", "test_predictions.npz"]
 
 # Blocs : une liste de commandes par GPU, exécutées en séquence sur ce GPU, les deux GPU en parallèle.
 blocks:
@@ -23,9 +28,36 @@ blocks:
     gpu0:
       - python -m src.train.train_cgan --config configs/cgan.yaml --hardware kaggle
     gpu1: []
-  phase6_cvae:   # à compléter en phase 6 (AUG-100 × 3 graines + TSTR × 1 graine, CVAE)
-    gpu0: []
-    gpu1: []
-  phase6_cgan:   # à compléter en phase 6 (AUG-100 × 3 graines + TSTR × 1 graine, cGAN)
-    gpu0: []
-    gpu1: []
+  # Phase 6 sur T4 (toutes les comparaisons sur le même matériel), protocole figé, résultats dans utility.csv
+  phase6_core:   # priorité 1 : (b), AUG-100 CVAE, AUG-100 cGAN × graines 0, 1, 2
+    gpu0:
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant b --seed 0
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cvae --seed 0
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cgan --seed 0
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant b --seed 1
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cvae --seed 1
+    gpu1:
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cgan --seed 1
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant b --seed 2
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cvae --seed 2
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cgan --seed 2
+  phase6_extra:  # priorité 2 : graines 3 et 4 + TSTR × 1 graine par modèle
+    gpu0:
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant b --seed 3
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cvae --seed 3
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cgan --seed 3
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant tstr --generator cvae --seed 0
+    gpu1:
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant b --seed 4
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cvae --seed 4
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100 --generator cgan --seed 4
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant tstr --generator cgan --seed 0
+  aug200:        # priorité 3 : AUG-200 × 3 graines par modèle (comparé au (b) T4 de phase6_core)
+    gpu0:
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug200 --generator cvae --seed 0
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug200 --generator cgan --seed 1
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug200 --generator cvae --seed 2
+    gpu1:
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug200 --generator cgan --seed 0
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug200 --generator cvae --seed 1
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug200 --generator cgan --seed 2

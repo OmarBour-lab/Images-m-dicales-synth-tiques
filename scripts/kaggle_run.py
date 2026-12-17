@@ -33,14 +33,14 @@ subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "requirement
 subprocess.run([sys.executable, "data/download.py"], check=True)
 subprocess.run(["nvidia-smi"])
 
-# 3. Runs : commandes en séquence sur chaque GPU, les deux GPU en parallèle
+# 3. Runs : commandes en séquence sur chaque GPU (un échec n'arrête pas les suivantes), les deux GPU en parallèle
 (OUT / "logs").mkdir(parents=True, exist_ok=True)
 procs = []
 for gpu, cmds in JOBS.items():
     if not cmds:
         continue
     env = {{**os.environ, "CUDA_VISIBLE_DEVICES": gpu[-1], "PYTHONUNBUFFERED": "1"}}
-    script = " && ".join(c.replace("python ", f"{{sys.executable}} ", 1) for c in cmds)
+    script = " ; ".join(c.replace("python ", f"{{sys.executable}} ", 1) for c in cmds)
     log = open(OUT / "logs" / f"{{gpu}}.log", "w")
     procs.append((gpu, subprocess.Popen(script, shell=True, env=env, stdout=log, stderr=subprocess.STDOUT)))
 for gpu, p in procs:
