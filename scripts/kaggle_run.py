@@ -91,7 +91,7 @@ def main() -> None:
         return
     push_code(f"code pour le bloc {args.block}")
     res = subprocess.run([KAGGLE, "kernels", "push", "-p", str(folder), "--accelerator", load_cfg()["accelerator"]],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
     print(res.stdout.strip(), res.stderr.strip(), sep="\n")
     sys.exit(res.returncode)
 

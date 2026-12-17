@@ -25,12 +25,12 @@ def load_cfg() -> dict:
 def repo_files(exclude: list[str]) -> list[str]:
     """Fichiers du dépôt hors .gitignore (donc sans .venv, data/raw, runs, checkpoints) et hors `exclude`."""
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
-                         capture_output=True, text=True, check=True).stdout.splitlines()
+                         capture_output=True, text=True, encoding="utf-8", check=True).stdout.splitlines()
     return [f for f in out if (ROOT / f).is_file() and not any(f.startswith(e) for e in exclude)]
 
 
 def kaggle(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([KAGGLE, *args], capture_output=True, text=True)
+    return subprocess.run([KAGGLE, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def wait_ready(dataset_id: str, timeout_s: int = 600) -> None:
