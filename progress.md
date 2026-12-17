@@ -1,6 +1,6 @@
 # Avancement du projet 2 — Images médicales synthétiques
 
-_Dernière mise à jour : 2026-12-17 08:52 — phases 0 à 4 terminées ; phases 5 et 6 non commencées ; GPU local inactif ; Kaggle vérifié, bloc `test` en cours sur Kaggle_
+_Dernière mise à jour : 2026-12-17 08:52 — phases 0 à 4 terminées ; phases 5 et 6 non commencées ; GPU local inactif ; Kaggle vérifié, bloc `test` réussi ; rien ne tourne_
 
 ## Vue d'ensemble
 | Phase | Statut | Preuve |
@@ -21,16 +21,16 @@ _Dernière mise à jour : 2026-12-17 08:52 — phases 0 à 4 terminées ; phases
 - **Phase 5 non commencée** : plan proposé (voir Prochaine étape), en attente du feu vert de l'utilisateur.
 - **Phase 6 non commencée** : aucun code (ni génération d'images synthétiques dans `data/synthetic/`, ni train augmenté, ni TSTR), aucun run.
 - **GPU local inactif** : aucun calcul ne tourne en local.
-- **Kaggle** : seul le bloc `test` tourne (voir section Kaggle).
+- **Kaggle** : bloc `test` réussi ; rien ne tourne sur Kaggle.
 
 ## ☁️ Kaggle
 - **Compte vérifié** (2026-12-17 matin) ; **authentification OK** (`kaggle kernels list --mine`, jeton dans `~/.kaggle/access_token` — ne jamais lire ce fichier).
 - **« T4 x2 »** sélectionné par la CLI : `kaggle kernels push --accelerator NvidiaTeslaT4` (valeur `accelerator` de `configs/kaggle.yaml`) ; rien à choisir sur le site.
 - **Arrêt automatique** : le notebook est un run non interactif d'une seule cellule, la session s'arrête à la fin (pas de quota consommé ensuite).
 - Correction d'encodage UTF-8 de la sortie de la CLI dans les scripts : commit `ed88b21`.
-- **Bloc `test`** lancé à 08:45 : (b) `--subset 500 --epochs 1` (GPU 0) + cGAN `--subset 500 --epochs 1` (GPU 1) ; https://www.kaggle.com/code/omarbourezgui/projetimagemed-test ; statut à 08:50 : **RUNNING**.
-  - Statut : `.venv\Scripts\kaggle kernels status omarbourezgui/projetimagemed-test`
-  - Récupération et import (quand « complete ») : `.venv\Scripts\python scripts/kaggle_fetch.py test` (sorties dans `kaggle_out/test/`, puis `runs/` et `results/`) ; vérifier ensuite que `--subset` n'a rien écrit dans `results/tables/baseline.csv` et compléter l'entrée du journal.
+- **Bloc `test` réussi de bout en bout** (08:45 → 08:51) : 2 × Tesla T4, un job par GPU, sans erreur ; https://www.kaggle.com/code/omarbourezgui/projetimagemed-test. Sorties récupérées (`kaggle_out/test/`) et importées : `runs/20261217-084946_baseline_b_s0`, `runs/20261217-084946_cgan_s0` (essais `--subset`, à ne pas exploiter).
+  - Commandes : statut `.venv\Scripts\kaggle kernels status omarbourezgui/projetimagemed-<bloc>` ; récupération `.venv\Scripts\python scripts/kaggle_fetch.py <bloc>`.
+  - Après chaque import, vérifier `git diff` : l'import réécrit les CSV de `results/` déjà présents (mêmes valeurs, fins de ligne changées) → `git checkout --` sur les fichiers qui n'ont pas changé.
 - **Bloc `aug200` demandé, non lancé** (voir Blocages) : (b) × 3, AUG-200 CVAE × 3, AUG-200 cGAN × 3 sur T4 x2, protocole figé, images synthétiques = 2 × l'effectif réel des classes rares, même graine fixe que AUG-100, sans bandeau, colonne `hardware` ; analyse séparée « effet de la quantité de synthétique (T4) » contre son propre (b) T4, plus (b) local contre (b) T4 (reproductibilité).
 
 ## ✅ Fait
@@ -136,7 +136,7 @@ Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,
 - 2026-12-16 — ~~progress.md non versionné~~ (remplacé, voir plus haut) — `projet.md` et `progress.md` ignorés par Git et retirés du suivi (restent en local) — décision de l'utilisateur. Historique réécrit (filter-branch) pour qu'ils n'apparaissent dans aucun commit : phase 0 = `4b7d34e`, gitignore = `d0dd96c` ; le commit `docs(progress)` vide a disparu. Conséquence : le commit `docs(progress)` de fin de session (projet.md §9) ne contient plus progress.md ; les preuves restent les commits de code et les fichiers de résultats.
 
 ## ➡️ Prochaine étape
-1. Récupérer le bloc `test` : `.venv\Scripts\python scripts/kaggle_fetch.py test` ; vérifier les sorties (runs importés, colonne `hardware` = Tesla T4) ; compléter l'entrée du journal.
+1. ~~Récupérer le bloc `test`~~ : fait, réussi.
 2. Obtenir la réponse de l'utilisateur sur l'ordre phase 5 / phase 6 (voir Blocages).
 3. Phase 5 (plan proposé) sur `runs/20261216-195650_cvae_s0/best.pt` et `runs/20261217-011158_cgan_s0/best.pt` : `src/eval/gen_quality.py` + `configs/eval.yaml` ; FID et KID globaux contre le test ; KID par classe (FID par classe avec avertissement : peu d'images réelles pour les rares) ; précision / rappel génératifs (k = 3) ; taux de bonne classe par (b) v4 graine 0, réel en témoin ; grille réel / CVAE / cGAN → `results/tables/generation_quality.csv`, `notebooks/04_generation.ipynb`.
 4. Phase 6 : code commun (génération sans bandeau à graine fixe dans `data/synthetic/`, ajout au train seulement, multiplicateur 1× ou 2× l'effectif réel des rares, TSTR) ; AUG-100 × 3 + TSTR × 1 en local (RTX A500) ; bloc `aug200` sur Kaggle (compléter `configs/kaggle.yaml`, `kaggle/aug200/`).
