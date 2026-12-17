@@ -209,3 +209,19 @@ Vérifications avant lancement : tests `test_different_z_give_different_images` 
 - **Protocole** : recette exacte de (b) v4 (mêmes augmentations, 80 epochs de 7 007 images tirées, cosinus, checkpoint final). AUG-x = train réel + x × effectif réel de chaque classe rare en synthétique (AUG-100 : les premières images de `rare.npz`, AUG-200 : toutes). **Sur-échantillonnage** : appliqué à la classe entière (réel + synthétique), chaque classe rare reste tirée en moyenne 228 fois par epoch comme dans (b) ; le synthétique remplace donc une partie des répétitions d'images réelles (même nombre de mises à jour, même fréquence des rares ; seul le contenu change). TSTR : train = `tstr.npz` seul (même recette, y compris le sur-échantillonnage), test réel. Validation et test 100 % réels. Résultats dans `results/tables/utility.csv` (colonnes `hardware`, `generator`, `n_synthetic`), pas dans `baseline.csv`.
 - **Blocs** (`configs/kaggle.yaml`) : `phase6_core` ((b), AUG-100 CVAE, AUG-100 cGAN × graines 0-2), `phase6_extra` (graines 3-4 des mêmes + TSTR CVAE et cGAN graine 0), `aug200` (AUG-200 CVAE et cGAN × graines 0-2). Kaggle limite à **2 sessions GPU batch simultanées** (« Maximum batch GPU session count of 2 reached ») : core et extra lancés vers 09:10, aug200 dès qu'une place se libère. Sorties : CSV, logs, `test_predictions.npz` (bootstrap apparié), sans checkpoints du classifieur.
 - Commit du code : `d133fdb`.
+
+## 2026-12-17 — Phase 5 : qualité des images générées (local, RTX A500)
+
+- **Protocole** (`configs/eval.yaml`, `src/eval/gen_quality.py`) : référence = **test réel** (2 005 images, jamais vues par les générateurs). Global : images générées dans les proportions de classes du test, FID, KID (100 sous-ensembles), précision / rappel génératifs (k = 3, Inception 2048). Par classe : 1 000 images générées, KID (FID indicative, `fid_warning`), précision / rappel sur des échantillons de même taille que le réel. Taux de bonne classe : classifieur (b) v4 graine 0, checkpoint final (`runs/20261216-215452_baseline_b_s0/last.pt`), témoin = test réel. Témoin « réel train » : images du train à la place des générées. Graine 300000 + classe. Durée ≈ 6 min.
+- **Incident corrigé** : la première version calculait précision / rappel par classe avec 1 000 images générées contre 23 à 1 341 réelles. Les rayons des k-NN n'étaient pas comparables, d'où un rappel toujours nul. Correction : même taille des deux côtés. Les métriques globales n'ont pas changé.
+- **Résultats** (`results/tables/generation_quality.csv`, figure `results/figures/generation_quality_per_class.png`, grille `results/samples/real_cvae_cgan.png`, notebook `04_generation.ipynb`) :
+
+  | | FID | KID | Précision | Rappel |
+  |---|---|---|---|---|
+  | Réel (train, témoin) | 13,2 | 0,000 | 0,777 | 0,783 |
+  | cGAN | 89,4 | 0,036 | 0,806 | 0,018 |
+  | CVAE | 235,5 | 0,247 | 0,079 | 0,000 |
+
+  Taux de bonne classe (test réel / CVAE / cGAN) : actinic 0,53 / 0,00 / 0,77 ; basal 0,70 / 0,00 / 0,41 ; benign ker. 0,56 / 0,00 / 0,65 ; **dermatofibroma 0,48 / 0,23 / 0,55** ; melanoma 0,54 / 0,00 / 0,25 ; nevi 0,93 / 0,985 / 0,999 ; **vascular 0,79 / 0,40 / 0,87**.
+- **Lecture** : le cGAN produit des images fidèles (précision au niveau du réel) mais peu variées dans l'espace Inception (rappel 0,02), soit un effondrement partiel des modes. Il est souvent plus « reconnaissable » que le réel, ce qui ne l'empêche pas de manquer le mélanome. Le CVAE est flou et hors variété ; sa classe n'est reconnue que pour les nævus et, en partie, pour les classes rouges et violettes (vascular).
+- Commit : `b995e55`.
