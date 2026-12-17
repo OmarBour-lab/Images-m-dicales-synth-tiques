@@ -232,3 +232,24 @@ Vérifications avant lancement : tests `test_different_z_give_different_images` 
 - **Résultats** : LPIPS médiane test 0,099 / CVAE 0,237 / cGAN 0,094 ; minimum 0,0001 / 0,081 / 0,041 ; part sous le seuil 0,013 : 1 % / 0 % / 0 %. Il n'y a **pas de copie**. Les quasi-doublons test ↔ train viennent du jeu de données (HAM10000 : plusieurs photos d'une même lésion).
 - **Point d'attention, examiné avant de continuer** : dans les 10 paires les plus proches du cGAN, une même image vascular du train revient plusieurs fois. La concentration a été mesurée (`memorization_concentration.csv`) : dermatofibroma 240 images → 28 voisins distincts (top 5 = 45 %), vascular 297 → 31 (54 %), contre 22 % et 21 % pour le test réel ; voisin de la même classe dans 10 % et 34 % des cas. Conclusion : concentration des modes (rappel génératif 0,02), pas une reproduction des images rares du train. Le critère « copie du train » n'est pas atteint ; décision : continuer et présenter ce point dans le rapport.
 - Conclusion écrite : `results/figures/memorization/CONCLUSION.md`. Commit `76804e3`.
+
+## 2026-12-17 — Phase 6 : résultats core + extra, biais de dilution et contrôle additif
+
+- **Blocs récupérés** : `phase6_extra` (fin 10:38) et `phase6_core` (fin 10:50), 17 runs, aucune erreur ; ≈ 20 min par run sur T4 (14-15 s par epoch, pic de VRAM 1,77 Go). Commits `1d2090a` et `07326d8`.
+- **Résultats** (`results/tables/utility_summary.csv`, `utility_vs_b.csv`, 5 graines, T4) : rappel des classes rares (b) **0,749 ± 0,053** ; AUG-100 CVAE 0,638 ± 0,065 ; AUG-100 cGAN 0,643 ± 0,020 ; TSTR (1 graine) cGAN 0,544, CVAE 0,367. Différences avec (b), bootstrap apparié 2 000 tirages : CVAE −0,111 [−0,176 ; −0,049], cGAN −0,106 [−0,178 ; −0,035]. La baisse vient surtout de dermatofibroma (0,643 → 0,435 / 0,487). Reproductibilité : (b) T4 − (b) local (graines 0-2) = +0,040 [−0,021 ; +0,107].
+- **Biais détecté** : avec le sur-échantillonnage appliqué à la classe entière, chaque classe rare reste tirée ≈ 219 fois par epoch. En AUG-100, la moitié de ces tirages sont synthétiques, et chaque image rare **réelle** est donc vue 2 fois moins souvent que dans (b). La baisse peut venir de la qualité du synthétique, de la dilution du réel, ou des deux.
+- **Décision (utilisateur)** : contrôle immédiat, bloc `control_additive` (lancé à 11:10, fin estimée ≈ 12:55) :
+  - **AUG-100 additif** (`--variant aug100add`), CVAE et cGAN × graines 0, 1, 2 : chaque image rare réelle garde exactement sa probabilité de tirage de (b), et les images synthétiques (mêmes fichiers que AUG-100) reçoivent la même probabilité par image ; les autres classes se partagent le reste du budget, dans les proportions de (b) (`src/data/loaders.py::anchored_oversampling_weights`).
+  - **(b) rares × 2** (`--variant b_rare2x`, expérience `baseline_b_rare2x`) × graines 0, 1, 2 : référence de l'additif, avec des images rares réelles tirées 2 fois plus souvent que dans (b).
+  - Même protocole figé (80 epochs de 7 007 images, checkpoint final), colonne `hardware`, résultats dans `utility.csv`.
+- **Vérification des fréquences avant le lancement** (`python -m src.eval.sampling_check`, 1 epoch de 7 007 tirages avec le vrai sampler, `results/tables/sampling_check.csv`). Tirages attendus par epoch :
+
+  | Variante | Réelles classe 3 / 6 (par image 3 / 6) | Synthétiques classe 3 / 6 | Autres classes |
+  |---|---|---|---|
+  | (b) | 219,3 / 219,3 (2,74 / 2,22) | 0 / 0 | 6 568,3 |
+  | AUG-100 (dilution) | 109,7 / 109,7 (1,37 / 1,11) | 109,7 / 109,7 | 6 568,3 |
+  | **AUG-100 additif** | **219,3 / 219,3 (2,74 / 2,22)** = (b) | 219,3 / 219,3 | 6 129,7 |
+  | **(b) rares × 2** | **438,7 / 438,7 (5,48 / 4,43)** = 2 × (b) | 0 / 0 | 6 129,7 |
+
+  Les tirages observés sur une epoch concordent, aux fluctuations près (par exemple additif : 228 / 222 réelles, 214 / 239 synthétiques). Total des rares et des autres classes : identique entre l'additif et sa référence. Test `test_anchored_weights_keep_real_rare_probability_of_b`. Commit `5768c8d`.
+- **Analyse prévue** : comparaison principale de l'effet du synthétique = AUG-100 additif contre (b) rares × 2 ; AUG-100 contre (b) = « effet en pratique, avec dilution du réel ». **AUG-200** (bloc en cours) utilise la variante avec dilution : 1/3 seulement des tirages des classes rares sont réels (≈ 73 par epoch, 0,91 par image dermatofibroma contre 2,74 dans (b)).

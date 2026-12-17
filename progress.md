@@ -1,6 +1,6 @@
 # Avancement du projet 2 — Images médicales synthétiques
 
-_Dernière mise à jour : 2026-12-17 09:40 — phases 5, 7, 8 terminées ; phase 6 en cours sur Kaggle (core + extra) ; phase 9 en cours_
+_Dernière mise à jour : 2026-12-17 11:15 — phase 6 : core + extra récupérés, aug200 et control_additive en cours sur Kaggle ; phase 9 en cours_
 
 ## Vue d'ensemble
 | Phase | Statut | Preuve |
@@ -11,17 +11,15 @@ _Dernière mise à jour : 2026-12-17 09:40 — phases 5, 7, 8 terminées ; phase
 | 3 — CVAE | ✅ terminée | commit `b5da17d`, `runs/20261216-195650_cvae_s0`, `results/samples/cvae/` |
 | 4 — cGAN | ✅ terminée (run 2) | `runs/20261217-011158_cgan_s0` (best.pt epoch 130, FID 90,8), `results/tables/cgan_fid_curve.csv`, `results/samples/cgan/` ; run 1 effondré dans `runs/old_cgan_collapse/` |
 | 5 — Qualité de génération | ✅ terminée | commit `b995e55`, `results/tables/generation_quality.csv`, `notebooks/04_generation.ipynb` |
-| 6 — Utilité pour le classifieur | 🔄 code fait, runs Kaggle en cours | commit `d133fdb`, `data/synthetic/`, blocs `phase6_core`, `phase6_extra`, `aug200` |
+| 6 — Utilité pour le classifieur | 🔄 core + extra faits ; aug200 et control_additive en cours | commit `d133fdb`, `data/synthetic/`, blocs `phase6_core`, `phase6_extra`, `aug200` |
 | 7 — Mémorisation | ✅ terminée | commit `76804e3`, `results/tables/memorization*.csv`, `results/figures/memorization/CONCLUSION.md` |
 | 8 — Démo | ✅ terminée | commit `faefab3`, `demo/app.py`, `demo/screenshot_*.jpg` |
 | 9 — Documentation et rapport | 🔄 MODEL_CARD et ETHIQUE faits | `docs/MODEL_CARD.md`, `docs/ETHIQUE.md` |
 
-## 📍 État actuel (2026-12-17 09:40)
-- **Phase 6** : `phase6_core` et `phase6_extra` **en cours sur Kaggle** depuis ≈ 09:10 (statut RUNNING à 09:28) ; `aug200` en attente d'une session libre (max 2 sessions GPU batch). Fin estimée (20-25 min / run) : extra ≈ 10:45, core ≈ 11:00, aug200 ≈ 12:00.
-- **Phase 5** terminée : cGAN FID 89,4 (précision 0,81, rappel 0,02), CVAE FID 235,5.
-- **Phase 7** terminée : pas de copie ; concentration des modes du cGAN sur les classes rares (examinée, non bloquante, voir journal).
-- **Phase 8** terminée : démo Gradio + captures.
-- **Phase 9** : MODEL_CARD, ETHIQUE faits ; README, rapport et notebook 05 après les résultats Kaggle.
+## 📍 État actuel (2026-12-17 11:15)
+- **Phase 6** : `phase6_core` et `phase6_extra` récupérés (17 runs T4, commits `1d2090a`, `07326d8`). AUG-100 < (b) sur le rappel des rares (−0,11, IC excluant 0). **Biais de dilution** détecté (le synthétique remplace la moitié des tirages réels des rares) → bloc **`control_additive`** lancé à 11:10 (fin ≈ 12:55) ; **`aug200`** en cours depuis ≈ 10:40 (fin ≈ 11:50).
+- Phases 5, 7, 8 terminées ; phase 9 : MODEL_CARD, ETHIQUE, brouillon du rapport (section 5 et conclusion à écrire après les contrôles).
+- Durée mesurée d'un run de classifieur sur T4 : ≈ 20 min.
 
 ## ☁️ Kaggle
 - **Compte vérifié** (2026-12-17 matin) ; **authentification OK** (`kaggle kernels list --mine`, jeton dans `~/.kaggle/access_token` — ne jamais lire ce fichier).
@@ -102,6 +100,7 @@ AUC macro : (a) 0,918 ± 0,002, (b) 0,960 ± 0,001. Protocole figé v4 : 80 epoc
 Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,65 selon la graine ; dermatofibroma 0,04 pour la graine 2) ; (b) atteint toujours le maximum de 50 epochs (meilleures epochs 40-46) : c'est le cosinus (lr ≈ 0 à la fin) et non l'early stopping qui termine (b) ; classe de contrôle `actinic keratoses` : 0,460 (a) → 0,490 (b), plus de dégradation (elle venait de l'arrêt à 30 epochs). Première série à 30 epochs fixes (commit `382c36c`) : (b) rappel rares 0,683 ± 0,019, macro-F1 0,605.
 
 ## 🧭 Décisions prises
+- 2026-12-17 — **Contrôle additif** (utilisateur) : AUG-100 additif (images rares réelles tirées comme dans (b), synthétique en plus) CVAE et cGAN × 3 graines contre (b) rares × 2 × 3 graines = comparaison principale de l'effet du synthétique ; AUG-100 contre (b) = effet en pratique avec dilution ; AUG-200 = variante avec dilution (1/3 de tirages réels pour les rares). Fréquences vérifiées (`results/tables/sampling_check.csv`).
 - 2026-12-17 — Phase 5 : précision / rappel génératifs par classe sur des échantillons de même taille (réel / généré) ; témoins « réel train » et « réel test ».
 - 2026-12-17 — Phase 7 : la concentration des voisins du cGAN sur les rares est jugée non bloquante (aucune image sous le 1er centile test → train ; voisins surtout d'autres classes) ; présentée comme résultat dans le rapport.
 - 2026-12-17 — **Phase 6 entièrement sur Kaggle T4** (utilisateur), (b) compris ; (b) v4 locale = contrôle de reproductibilité ; GPU local pour les phases 5 et 7 (et repli). Graines 0-4 pour (b) et AUG-100, 0-2 pour AUG-200, TSTR × 1. Remplace la décision « phase 6 principale sur la RTX A500 ».
