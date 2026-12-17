@@ -253,3 +253,9 @@ Vérifications avant lancement : tests `test_different_z_give_different_images` 
 
   Les tirages observés sur une epoch concordent, aux fluctuations près (par exemple additif : 228 / 222 réelles, 214 / 239 synthétiques). Total des rares et des autres classes : identique entre l'additif et sa référence. Test `test_anchored_weights_keep_real_rare_probability_of_b`. Commit `5768c8d`.
 - **Analyse prévue** : comparaison principale de l'effet du synthétique = AUG-100 additif contre (b) rares × 2 ; AUG-100 contre (b) = « effet en pratique, avec dilution du réel ». **AUG-200** (bloc en cours) utilise la variante avec dilution : 1/3 seulement des tirages des classes rares sont réels (≈ 73 par epoch, 0,91 par image dermatofibroma contre 2,74 dans (b)).
+
+## 2026-12-17 — Phase 6 : bloc aug200 (T4)
+
+- Lancé ≈ 10:40, terminé à 11:42, 6 runs sans erreur ; récupéré et analysé (commit `b84415e`). Variante **avec dilution** : 2 × l'effectif réel de chaque classe rare en synthétique, tirages des rares fixes (≈ 219 par classe et par epoch), dont seulement 1/3 sont réels (≈ 73, soit 0,91 par image dermatofibroma contre 2,74 dans (b)).
+- **Résultats** (3 graines, comparés au (b) T4 à 5 graines) : rappel des rares AUG-200 CVAE **0,672 ± 0,018** (dermatofibroma 0,493, vascular 0,851), cGAN **0,654 ± 0,069** (0,493 / 0,816) ; différence avec (b) : CVAE −0,078 [−0,165 ; +0,011], cGAN −0,095 [−0,173 ; −0,011] ; macro-F1 −0,031 pour les deux.
+- **Lecture provisoire** : AUG-200 reste sous (b), mais pas plus bas qu'AUG-100 (0,638 / 0,643), alors que la part de réel y est plus faible (1/3 contre 1/2). La dilution seule n'explique donc pas une baisse proportionnelle ; le contrôle additif tranchera. Par graine : cGAN 0,575 / 0,692 / 0,696, CVAE 0,657 / 0,666 / 0,692.
