@@ -1,15 +1,15 @@
 # Avancement du projet 2 — Images médicales synthétiques
 
-_Dernière mise à jour : 2026-12-16 22:40 — plan réduit (échéance vendredi) ; phase 4 (cGAN) et baseline v4 en cours, en local_
+_Dernière mise à jour : 2026-12-17 02:05 — baseline v4 terminée, cGAN run 2 réussi (FID 90,8) ; prochaine : phase 5_
 
 ## Vue d'ensemble
 | Phase | Statut | Preuve |
 |---|---|---|
 | 0 — Mise en place | ✅ terminée | commit `4b7d34e`, `python -m src.utils.check_env` → « CUDA utilisable » |
 | 1 — Données | ✅ terminée | commit `ca59ac4`, `results/tables/class_counts.csv`, `pytest` 12 passés |
-| 2 — Baseline | 🔄 relance v4 (protocole figé) | v1-v3 archivées (`results/tables/archive/`), v4 en cours (`runs/baseline_v4_series.log`), historique dans `docs/JOURNAL_EXPERIENCES.md` |
+| 2 — Baseline | ✅ terminée (v4, protocole figé) | `results/tables/baseline.csv`, `baseline_summary.csv`, `notebooks/02_baseline.ipynb` ; v1-v3 dans `results/tables/archive/` |
 | 3 — CVAE | ✅ terminée | commit `b5da17d`, `runs/20261216-195650_cvae_s0`, `results/samples/cvae/` |
-| 4 — cGAN | 🔄 run 2 (n_dis 2 + TTUR) en file d'attente après la baseline | run 1 effondré archivé dans `runs/old_cgan_collapse/` (meilleure FID 251,3) ; log du run 2 : `runs/cgan_train.log` |
+| 4 — cGAN | ✅ terminée (run 2) | `runs/20261217-011158_cgan_s0` (best.pt epoch 130, FID 90,8), `results/tables/cgan_fid_curve.csv`, `results/samples/cgan/` ; run 1 effondré dans `runs/old_cgan_collapse/` |
 | 5 — Qualité de génération | ⏳ | |
 | 6 — Utilité pour le classifieur | ⏳ | |
 | 7 — Mémorisation | ⏳ | |
@@ -43,8 +43,8 @@ _Dernière mise à jour : 2026-12-16 22:40 — plan réduit (échéance vendredi
 ## 🔄 En cours
 - [x] **cGAN, run 1** terminé à 23:00, archivé dans `runs/old_cgan_collapse/` : meilleure FID **251,3** (epoch 130 ; contrôle : réel 19,5, bruit 490) ; effondrement de mode jusqu'au bout, sans divergence
 - [x] Diagnostic du run 1 (journal) : échantillonnage correct (z distincts), pas un effet de BatchNorm (diversité 0,6 à 1,6 en eval comme en train avec un batch réaliste, contre 26,8 pour le réel), sensibilité à z ≈ 1 niveau de gris contre 19 à 123 pour un changement de classe → **vrai effondrement de mode**
-- [ ] **cGAN, run 2** (décision de l'utilisateur, relance unique) : n_dis 2 + TTUR (lr_g 1e-4, lr_d 4e-4), diversité intra-classe suivie à chaque FID, arrêt si < 5 à l'epoch 40 ; en file d'attente derrière la baseline v4 (log `runs/cgan_train.log`, démarrage ≈ 01:05, fin ≈ 02:05). En cas d'échec : abandon du cGAN, CVAE seul en phase 6, échec documenté dans le rapport
-- [ ] **Baseline v4** (protocole figé), log `runs/baseline_v4_series.log` : (b) graine 0 faite (macro-F1 0,666, rappel rares 0,636) ; mise en pause à 22:29 (VRAM cumulée 3,8 Go > 3,5 Go pendant la FID du cGAN) ; reprend automatiquement à la fin du cGAN : (b) graine 1 en `--resume` depuis `runs/20261216-222437_baseline_b_s1/last.pt`, puis (b) graine 2, (a) graines 0-2 ; fin prévue ≈ 01:00. Ensuite : `baseline_summary.csv`, notebook 02 (colonnes `best_ckpt_*`, plus de `last_epoch`), README, entrée v4 du journal, commit `exp(classifier)`
+- [x] **cGAN, run 2** (n_dis 2 + TTUR, 01:11 → 01:55) : **meilleure FID 90,8** (epoch 130, contre 251 au run 1) ; diversité intra-classe 12 à 28 (réel 18 à 40), règle d'arrêt non déclenchée ; images variées et reconnaissables par classe, quelques quasi-doublons → cGAN **conservé** pour la phase 6
+- [x] **Baseline v4** terminée à 01:11 (deux reprises en `--resume`, sans perte) : (b) macro-F1 **0,692 ± 0,023**, rappel rares **0,731 ± 0,085** ; (a) 0,556 ± 0,021 / 0,520 ± 0,021 ; `baseline_summary.csv`, notebook 02 (colonne `best_ckpt_macro_f1` à la place de `last_epoch`), README, journal
 - [x] Protocole figé du classifieur (80 epochs, 7 007 images tirées / epoch, checkpoint final, meilleur de validation en secondaire, colonne `hardware`) : `configs/classifier.yaml`, `src/data/loaders.py`, `src/train/train_classifier.py`, `src/utils/env.py::hardware_name`, test `test_epoch_has_fixed_number_of_samples`
 - [x] v1, v2, v3 archivées dans `results/tables/archive/` (vérifiées run par run contre `test_metrics.json`) ; runs v3 dans `runs/old_80epochs_earlystop/`
 - [x] Phase 4 — `configs/cgan.yaml`, `src/models/cgan.py`, `src/eval/fid.py` (Inception torchmetrics, cache des features réelles, FID par valeurs propres symétriques : 5,8 s au lieu de 62 s, test contre `scipy.linalg.sqrtm`), `src/train/train_cgan.py`, `tests/test_cgan.py` ; suite complète **40 passés**
@@ -77,10 +77,11 @@ Données (`results/tables/class_counts.csv`) : train 7007 / val 1003 / test 2005
 
 | Expérience | Graines | Rappel classe rare | Macro-F1 | Balanced acc. | Fichier |
 |---|---|---|---|---|---|
-| Baseline (a) sans augmentation | 0, 1, 2 | 0,514 ± 0,189 (dermatofibroma 0,304 ± 0,226, vascular 0,724 ± 0,158) | 0,545 ± 0,010 | 0,549 ± 0,030 | `results/tables/baseline.csv` |
-| **Baseline (b)** aug. + sur-échantillonnage | 0, 1, 2 | **0,715 ± 0,059** (dermatofibroma 0,580 ± 0,109, vascular 0,851 ± 0,087) | 0,642 ± 0,027 | 0,636 ± 0,028 | `results/tables/baseline.csv` |
+| Baseline (a) sans augmentation | 0, 1, 2 | 0,520 ± 0,021 (dermatofibroma 0,246 ± 0,025, vascular 0,793 ± 0,034) | 0,556 ± 0,021 | 0,542 ± 0,011 | `results/tables/baseline.csv` |
+| **Baseline (b)** aug. + sur-échantillonnage | 0, 1, 2 | **0,731 ± 0,085** (dermatofibroma 0,623 ± 0,133, vascular 0,839 ± 0,040) | 0,692 ± 0,023 | 0,678 ± 0,027 | `results/tables/baseline.csv` |
+| cGAN run 2 (génération) | 0 | — | — | — | FID 90,8 (epoch 130) ; réel 19,5, bruit 490 — `results/tables/cgan_fid_curve.csv` |
 
-AUC macro : (a) 0,922 ± 0,014, (b) 0,955 ± 0,002. Règle : max 50 epochs + early stopping patience 10 sur le macro-F1 de val.
+AUC macro : (a) 0,918 ± 0,002, (b) 0,960 ± 0,001. Protocole figé v4 : 80 epochs de 7 007 images, checkpoint final ; historique v1-v3 dans `docs/JOURNAL_EXPERIENCES.md`.
 
 Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,65 selon la graine ; dermatofibroma 0,04 pour la graine 2) ; (b) atteint toujours le maximum de 50 epochs (meilleures epochs 40-46) : c'est le cosinus (lr ≈ 0 à la fin) et non l'early stopping qui termine (b) ; classe de contrôle `actinic keratoses` : 0,460 (a) → 0,490 (b), plus de dégradation (elle venait de l'arrêt à 30 epochs). Première série à 30 epochs fixes (commit `382c36c`) : (b) rappel rares 0,683 ± 0,019, macro-F1 0,605.
 
@@ -117,9 +118,10 @@ Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,
 - 2026-12-16 — ~~progress.md non versionné~~ (remplacé, voir plus haut) — `projet.md` et `progress.md` ignorés par Git et retirés du suivi (restent en local) — décision de l'utilisateur. Historique réécrit (filter-branch) pour qu'ils n'apparaissent dans aucun commit : phase 0 = `4b7d34e`, gitignore = `d0dd96c` ; le commit `docs(progress)` vide a disparu. Conséquence : le commit `docs(progress)` de fin de session (projet.md §9) ne contient plus progress.md ; les preuves restent les commits de code et les fichiers de résultats.
 
 ## ➡️ Prochaine étape
-Bilan du matin : lire `runs/baseline_v4_series.log` (ligne « série v4 terminée ») et `runs/cgan_train.log` ; `python -m src.eval.summarize results/tables/baseline.csv`, compléter l'entrée v4 et l'entrée cGAN du journal, notebook 02, commit `exp(classifier)`. Lire la fin de `runs/cgan_train.log` (run 2 : FID, colonnes `diversity` ; arrêt à l'epoch 40 ou non), compléter l'entrée « run 2 » du journal ; si échec, cGAN abandonné (CVAE seul en phase 6). Proposer le plan de la phase 5, puis, si Kaggle est vérifié : `.venv\Scripts\python scripts/kaggle_run.py test` puis `kaggle_fetch.py test` (essai de bout en bout).
+Bilan du matin, puis phase 5 sur `runs/20261216-195650_cvae_s0/best.pt` et `runs/20261217-011158_cgan_s0/best.pt` (plan proposé, à valider) : `src/eval/gen_quality.py` + `configs/eval.yaml` ; FID et KID globaux contre le test ; KID par classe (FID par classe donnée avec avertissement : peu d'images réelles pour les rares) ; précision / rappel génératifs (k = 3) ; taux de bonne classe par (b) v4 graine 0, avec le réel en témoin ; grille réel / CVAE / cGAN → `results/tables/generation_quality.csv`, `notebooks/04_generation.ipynb`. Si Kaggle est vérifié : `.venv\Scripts\python scripts/kaggle_run.py test` puis `kaggle_fetch.py test`.
 
 ## 📓 Journal des sessions
+- 2026-12-17 (nuit) — Baseline v4 terminée (b : macro-F1 0,692, rappel rares 0,731) ; cGAN run 2 (n_dis 2 + TTUR) réussi : FID 90,8, plus d'effondrement.
 - 2026-12-16 (5) — Plan réduit (vendredi) ; protocole figé du classifieur et relance v4 ; journal des expériences ; cGAN (FID accélérée) lancé en local, effondrement de mode ; infrastructure Kaggle prête, non lancée (compte non vérifié).
 - 2026-12-16 (3) — Phase 2 : classifieur ResNet-18 64 × 64, métriques par classe + IC bootstrap, série (a)/(b) × 3 graines, commit `382c36c` ; puis règle max 50 epochs + early stopping (patience 10, val macro-F1) et relance. (b) : rappel rares 0,715 ± 0,059 contre 0,514 ± 0,189 pour (a).
 - 2026-12-16 (2) — Phase 1 : DermaMNIST 64 × 64 téléchargé, effectifs et groupes (seuils 2 % / 5 %), tests données, notebook 01, DATASHEET (licence CC BY-NC, IC bootstrap prévus). Commit `ca59ac4`.

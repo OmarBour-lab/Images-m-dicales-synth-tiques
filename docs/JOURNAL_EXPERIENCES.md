@@ -76,7 +76,18 @@ Modèle (toutes les versions) : ResNet-18 adapté au 64 × 64 (conv1 3 × 3 stri
 - **Lancement** : 2026-12-16 21:56, en local (RTX A500), (b) puis (a), en file d'attente ; à partir de 22:19, en parallèle du cGAN (VRAM cumulée 2,9 Go pendant l'entraînement).
 - **Incident (22:28)** : pendant la première FID du cGAN, la VRAM cumulée a atteint **3,8 Go** (> 3,5 Go, règle de l'utilisateur). Application de la règle de repli : série de la baseline arrêtée pendant (b) graine 1 (epoch 8), cGAN seul, puis reprise de la baseline à la fin du cGAN : (b) graine 1 **reprise** depuis `runs/20261216-222437_baseline_b_s1/last.pt` (`--resume`, même run, aucune epoch rejouée ni perdue), puis (b) graine 2, (a) graines 0, 1, 2. Toutes les graines tournent sur le même GPU.
 - **Premier résultat** : (b) graine 0 (`runs/20261216-215452_baseline_b_s0`) : checkpoint final macro-F1 0,666, balanced acc. 0,647, rappel rares 0,636 [IC 95 % 0,509 ; 0,759] ; meilleur checkpoint de validation (epoch 69) : macro-F1 0,671.
-- **Résultats** : *à compléter à la fin des runs* (`results/tables/baseline.csv`, log `runs/baseline_v4_series.log`).
+- **Deuxième reprise (2026-12-17)** : la boucle de la série a été arrêtée pendant (a) graine 1 (epoch ≈ 28) ; reprise en `--resume` depuis `runs/20261217-000350_baseline_a_s1/last.pt`, sans perte. Série terminée le 2026-12-17 à 01:11, toutes les graines sur la RTX A500.
+- **Résultats** (test, checkpoint final ; `results/tables/baseline.csv`, `baseline_summary.csv`) :
+
+  | Variante | Macro-F1 | Balanced acc. | AUC macro | Rappel rares | Dermatofibroma | Vascular |
+  |---|---|---|---|---|---|---|
+  | (a) | 0,556 ± 0,021 | 0,542 ± 0,011 | 0,918 ± 0,002 | 0,520 ± 0,021 | 0,246 ± 0,025 | 0,793 ± 0,034 |
+  | (b) | **0,692 ± 0,023** | **0,678 ± 0,027** | **0,960 ± 0,001** | **0,731 ± 0,085** | 0,623 ± 0,133 | 0,839 ± 0,040 |
+
+  Par graine (macro-F1 / rappel rares [IC 95 %] ; meilleur checkpoint de validation) :
+  - (b) : g0 0,666 / 0,636 [0,509 ; 0,759] (epoch 69) ; g1 0,705 / 0,757 [0,642 ; 0,871] (epoch 68) ; g2 0,706 / 0,801 [0,687 ; 0,899] (epoch 77).
+  - (a) : g0 0,541 / 0,505 [0,403 ; 0,622] (epoch 34) ; g1 0,549 / 0,544 [0,445 ; 0,663] (epoch 33) ; g2 0,580 / 0,510 [0,390 ; 0,641] (epoch 63).
+- **Lecture** : (b) bat (a) nettement sur toutes les métriques (+0,14 de macro-F1, +0,21 de rappel des rares). Par rapport à v2 (early stopping, 50 epochs max), (b) gagne +0,05 de macro-F1 ; la variance du rappel des rares de (b) reste forte (dermatofibroma 0,49 à 0,77 selon la graine), ce qui limitera la puissance des comparaisons de la phase 6 avec 3 graines. (a) sur-apprend tôt (train_loss ≈ 1e-4, meilleure epoch de validation 33-34 pour deux graines) mais le checkpoint final reste proche du meilleur. **La référence à battre en phase 6 est (b) v4.**
 
 ---
 
@@ -161,5 +172,17 @@ Vérifications avant lancement : tests `test_different_z_give_different_images` 
 ## 2026-12-16 — cGAN (phase 4), run 2 : n_dis 2 + TTUR
 
 - **Protocole** : `configs/cgan.yaml` (n_dis 2, lr_g 1e-4, lr_d 4e-4, le reste comme le run 1), suivi de la diversité et règle d'arrêt ci-dessus ; une graine (0) ; en local (RTX A500).
-- **Lancement** : en file d'attente depuis 23:15 (log `runs/cgan_train.log`), démarre à la fin de la baseline v4 (≈ 01:05) ; durée estimée ≈ 1 h (≈ 15 min s'il est arrêté à l'epoch 40).
-- **Résultats** : *à compléter*.
+- **Lancement** : 2026-12-17 01:11, juste après la baseline v4 (`runs/20261217-011158_cgan_s0`, log `runs/cgan_train.log`) ; terminé à 01:55 (150 epochs, 15 s par epoch, 29 s avec la FID ; pic de VRAM 0,64 Go).
+- **Résultats** (`results/tables/cgan_fid_curve.csv`, figures `cgan_fid.png`, `cgan_diversity.png`, `cgan_losses.png`) :
+
+  | Epoch | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 | 110 | 120 | **130** | 140 | 150 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | FID | 380 | 347 | 292 | 177 | 144 | 121 | 112 | 142 | 132 | 101 | 104 | 119 | **90,8** | 105 | 102 |
+  | Diversité moy. | 7,8 | 18,0 | 11,9 | 12,2 | 16,3 | 15,2 | 16,9 | 16,9 | 18,8 | 17,1 | 19,8 | 28,0 | 21,2 | 17,5 | 26,1 |
+  | Diversité min. | 6,4 | 13,3 | 9,4 | 9,9 | 10,3 | 9,3 | 12,7 | 13,2 | 12,0 | 11,2 | 16,0 | 17,1 | 16,4 | 12,8 | 21,4 |
+
+  - **Meilleure FID 90,8 (epoch 130)**, contre 251 au run 1 (contrôle : réel 19,5, bruit 490). Checkpoint retenu : `best.pt` (epoch 130, EMA).
+  - **Pas d'effondrement de mode** : diversité intra-classe de 12 à 28 dès l'epoch 20 (réel : 18,4 à 39,8, run 1 ≈ 1) ; la règle d'arrêt (< 5 à l'epoch 40) ne s'est pas déclenchée (12,2).
+  - Entraînement stable : `d_loss` ≈ 1,55-1,61 en fin de run, sans divergence ; la FID oscille de ±15 entre évaluations à partir de l'epoch 100 (une seule graine, échantillons de FID fixes).
+  - **Inspection visuelle** (`results/samples/cgan/samples_per_class.png`, epoch 130) : images variées et plausibles, classe reconnaissable (nævus bruns/rouges, mélanomes bruns étendus, lésions vasculaires rouge-violet) ; quelques quasi-doublons (nævus colonnes 6-7, carcinome basocellulaire colonnes 2-3) ; les classes rares (dermatofibroma surtout) sont les moins nettes.
+- **Conclusion** : relance réussie, le cGAN est conservé pour la phase 6 avec le CVAE. Les deux correctifs ayant été combinés, on ne sait pas lequel (n_dis 2 ou TTUR) a résolu l'effondrement : à écrire dans les limites du rapport.

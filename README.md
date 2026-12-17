@@ -58,12 +58,12 @@ foreach ($v in "a", "b") { foreach ($s in 0, 1, 2) { .venv\Scripts\python -m src
 
 Chaque run écrit dans `runs/<date>_<expérience>_s<graine>/` (config, `log.csv`, `best.pt`, `last.pt`, `test_metrics.json`) ; reprise avec `--resume runs/<run>/last.pt`.
 
-Résultats sur le test (moyenne ± écart-type, 3 graines ; détail dans `results/tables/baseline.csv` et `notebooks/02_baseline.ipynb`) :
+Résultats sur le test, protocole figé v4 (80 epochs de 7 007 images, checkpoint final ; moyenne ± écart-type, 3 graines ; détail dans `results/tables/baseline.csv` et `notebooks/02_baseline.ipynb`) :
 
-| Variante | Macro-F1 | Balanced acc. | AUC macro | Rappel classes rares | Rappel dermatofibroma | Rappel vascular lesions | Meilleure epoch |
+| Variante | Macro-F1 | Balanced acc. | AUC macro | Rappel classes rares | Rappel dermatofibroma | Rappel vascular lesions | Meilleur ckpt de val. (epoch) |
 |---|---|---|---|---|---|---|---|
-| (a) sans augmentation | 0,545 ± 0,010 | 0,549 ± 0,030 | 0,922 ± 0,014 | 0,514 ± 0,189 | 0,304 ± 0,226 | 0,724 ± 0,158 | 17-29 |
-| (b) augmentation + sur-échantillonnage | 0,642 ± 0,027 | 0,636 ± 0,028 | 0,955 ± 0,002 | 0,715 ± 0,059 | 0,580 ± 0,109 | 0,851 ± 0,087 | 40-46 |
+| (a) sans augmentation | 0,556 ± 0,021 | 0,542 ± 0,011 | 0,918 ± 0,002 | 0,520 ± 0,021 | 0,246 ± 0,025 | 0,793 ± 0,034 | 33-63 |
+| (b) augmentation + sur-échantillonnage | 0,692 ± 0,023 | 0,678 ± 0,027 | 0,960 ± 0,001 | 0,731 ± 0,085 | 0,623 ± 0,133 | 0,839 ± 0,040 | 68-77 |
 
 La variante (b) est la référence que les images synthétiques devront battre (phase 6).
 
