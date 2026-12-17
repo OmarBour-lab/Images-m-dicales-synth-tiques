@@ -55,6 +55,32 @@ def oversampling_weights(labels: np.ndarray, rare: list[int], target_count: floa
     return class_w[labels]
 
 
+def anchored_oversampling_weights(labels: np.ndarray, n_real: int, rare: list[int], target_count: float,
+                                  rare_factor: float) -> np.ndarray:
+    """Probabilités de tirage ancrées sur (b) (contrôle de la phase 6).
+
+    Les `n_real` premières images sont réelles, les suivantes synthétiques (classes rares seulement). Chaque image
+    d'une classe rare, réelle ou synthétique, reçoit `rare_factor` × la probabilité qu'a une image réelle de cette
+    classe dans (b) ; les autres classes se partagent le reste, dans les proportions de (b).
+    - additif (`rare_factor` 1, synthétique présent) : chaque image rare réelle est tirée aussi souvent que dans (b) ;
+    - (b) rares × 2 (`rare_factor` 2, sans synthétique) : chaque image rare réelle est tirée 2 fois plus souvent.
+    """
+    real = labels[:n_real]
+    if not np.isin(labels[n_real:], rare).all():
+        raise ValueError("Images synthétiques hors des classes rares : non prévu par ce mode")
+    p_b = oversampling_weights(real, rare, target_count)
+    p_b = p_b / p_b.sum()
+    w = np.empty(len(labels))
+    is_rare = np.isin(labels, rare)
+    for c in rare:
+        w[labels == c] = rare_factor * p_b[real == c][0]
+    others = ~is_rare[:n_real]
+    w[:n_real][others] = p_b[others] * (1 - w[is_rare].sum()) / p_b[others].sum()
+    if w.min() <= 0:
+        raise ValueError("Probabilités négatives : facteur trop grand")
+    return w
+
+
 def make_train_loader(
     images: np.ndarray,
     labels: np.ndarray,

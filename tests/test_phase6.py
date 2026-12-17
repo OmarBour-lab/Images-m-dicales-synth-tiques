@@ -79,3 +79,21 @@ def test_synthetic_training_images_have_no_banner():
         with np.load(f) as d:
             assert d["images"].dtype == np.uint8 and d["images"].shape[1:] == (64, 64, 3)
             assert not has_banner(d["images"]).any(), f"bandeau détecté dans {f}"
+
+
+def test_anchored_weights_keep_real_rare_probability_of_b():
+    from src.data.loaders import anchored_oversampling_weights, oversampling_weights
+
+    y_real = np.repeat([0, 3, 5, 6], [20, 4, 60, 5])
+    p_b = oversampling_weights(y_real, [3, 6], 20)
+    p_b = p_b / p_b.sum()
+    y_add = np.concatenate([y_real, [3] * 4, [6] * 5])
+    w_add = anchored_oversampling_weights(y_add, len(y_real), [3, 6], 20, 1)
+    assert np.isclose(w_add.sum(), 1)
+    rare = np.isin(y_real, [3, 6])
+    assert np.allclose(w_add[: len(y_real)][rare], p_b[rare])          # réelles rares : comme (b)
+    assert np.allclose(w_add[len(y_real):], np.r_[[p_b[y_real == 3][0]] * 4, [p_b[y_real == 6][0]] * 5])
+    w_2x = anchored_oversampling_weights(y_real, len(y_real), [3, 6], 20, 2)
+    assert np.allclose(w_2x[rare], 2 * p_b[rare])                     # (b) rares × 2
+    assert np.isclose(w_2x[~rare].sum(), w_add[: len(y_real)][~rare].sum())  # mêmes tirages pour les autres classes
+    assert np.allclose(anchored_oversampling_weights(y_real, len(y_real), [3, 6], 20, 1), p_b)  # facteur 1 = (b)

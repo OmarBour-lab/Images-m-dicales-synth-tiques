@@ -71,4 +71,16 @@ variants:
     oversample: *oversample_b
     synthetic: {file: tstr.npz, mode: replace}
 
+  # Contrôle « additif » (décision du 2026-12-17) : probabilités de tirage ancrées sur (b)
+  # (src/data/loaders.py::anchored_oversampling_weights). Les autres classes se partagent le reste du budget fixe.
+  aug100add:              # AUG-100 additif : chaque image rare réelle tirée comme dans (b), le synthétique s'ajoute
+    experiment: aug100add
+    augment: *augment_b
+    oversample: {target_group: intermediate, anchor_real: true, rare_factor: 1}
+    synthetic: {file: rare.npz, mode: add, multiplier: 1}
+  b_rare2x:               # référence de l'additif : (b) avec des classes rares tirées 2 fois plus souvent
+    experiment: baseline_b_rare2x
+    augment: *augment_b
+    oversample: {target_group: intermediate, anchor_real: true, rare_factor: 2}
+
 synthetic_dir: data/synthetic

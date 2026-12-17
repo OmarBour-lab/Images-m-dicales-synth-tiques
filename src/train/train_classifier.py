@@ -22,7 +22,8 @@ import yaml
 from torch import nn
 
 from src.data.dermamnist import ROOT, class_counts, classes_in_group, load_split
-from src.data.loaders import build_transform, make_train_loader, oversampling_weights, subset_indices, to_eval_tensor
+from src.data.loaders import (anchored_oversampling_weights, build_transform, make_train_loader, oversampling_weights,
+                              subset_indices, to_eval_tensor)
 from src.eval.metrics import bootstrap_ci, classification_metrics
 from src.models.classifier import build_classifier
 from src.utils.checkpoint import load_checkpoint, save_checkpoint
@@ -127,12 +128,15 @@ def prepare_data(cfg: dict[str, Any]) -> dict[str, Any]:
     if cfg["oversample"]:
         group = classes_in_group(counts, cfg["oversample"]["target_group"])
         target = np.bincount(y_train, minlength=len(counts))[group].mean()
-        weights = oversampling_weights(y_train, rare, target)
+        if cfg["oversample"].get("anchor_real"):  # contrôle « additif » de la phase 6
+            weights = anchored_oversampling_weights(y_train, n_real, rare, target, cfg["oversample"]["rare_factor"])
+        else:
+            weights = oversampling_weights(y_train, rare, target)
     splits = {s: load_split(data_cfg, s) for s in ("val", "test")}
     # epoch de taille fixe ; en debug (--subset), une epoch = la taille du sous-ensemble
     samples_per_epoch = len(y_train) if cfg.get("subset") is not None else cfg["samples_per_epoch"]
     n_synthetic = len(y_train) if cfg.get("synthetic", {}).get("mode") == "replace" else len(y_train) - n_real
-    return {"rare": rare, "n_synthetic": n_synthetic, "x_train": x_train, "y_train": y_train, "weights": weights, "samples_per_epoch": samples_per_epoch,
+    return {"rare": rare, "n_synthetic": n_synthetic, "n_real": n_real, "x_train": x_train, "y_train": y_train, "weights": weights, "samples_per_epoch": samples_per_epoch,
             "val": (to_eval_tensor(splits["val"][0], cfg["normalize"]), splits["val"][1]),
             "test": (to_eval_tensor(splits["test"][0], cfg["normalize"]), splits["test"][1])}
 

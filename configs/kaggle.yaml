@@ -61,3 +61,15 @@ blocks:
       - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug200 --generator cgan --seed 0
       - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug200 --generator cvae --seed 1
       - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug200 --generator cgan --seed 2
+  control_additive:  # contrôle de la dilution (décision du 2026-12-17) : AUG-100 additif contre (b) rares × 2
+    gpu0:
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant b_rare2x --seed 0
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100add --generator cvae --seed 0
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100add --generator cgan --seed 0
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant b_rare2x --seed 1
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100add --generator cvae --seed 1
+    gpu1:
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100add --generator cgan --seed 1
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant b_rare2x --seed 2
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100add --generator cvae --seed 2
+      - python -m src.train.train_classifier --config configs/classifier.yaml --hardware kaggle --results-csv results/tables/utility.csv --variant aug100add --generator cgan --seed 2
