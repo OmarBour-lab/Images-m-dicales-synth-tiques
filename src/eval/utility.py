@@ -5,7 +5,9 @@ Usage : .venv\\Scripts\\python -m src.eval.utility
 - différence avec (b) T4 et IC 95 % par bootstrap apparié sur le test (mêmes images retirées pour toutes les
   graines et les deux expériences ; métrique moyennée sur les graines) -> results/tables/utility_vs_b.csv ;
 - reproductibilité : (b) local (RTX A500, baseline.csv) contre (b) T4, graines 0-2 ;
-- figure principale : rappel des classes rares, (b) contre AUG-100 et AUG-200, CVAE et cGAN.
+- comparaisons : AUG-100 additif contre (b) rares × 2 (effet du synthétique, à tirages réels égaux) ;
+  AUG-100 et AUG-200 contre (b) (effet en pratique, avec dilution du réel) ; TSTR contre (b) ;
+- figure principale : rappel des classes rares par graine, deux groupes (avec dilution / additif).
 """
 import argparse
 
@@ -21,9 +23,14 @@ from src.eval.metrics import _scores_from_confusion
 from src.eval.summarize import MAIN_METRICS, summarize
 from src.utils.config import load_yaml
 
-KEYS = ["rare_recall", "rare_f1", "macro_f1", "balanced_accuracy"]
-LABELS = {"baseline_b": "(b) réel + aug. classique", "aug100_cvae": "AUG-100 CVAE", "aug100_cgan": "AUG-100 cGAN",
-          "aug200_cvae": "AUG-200 CVAE", "aug200_cgan": "AUG-200 cGAN", "tstr_cvae": "TSTR CVAE", "tstr_cgan": "TSTR cGAN"}
+KEYS = ["rare_recall", "rare_f1", "macro_f1", "balanced_accuracy", "recall_c3", "recall_c6", "recall_c0"]  # c0 : contrôle
+COMPARISONS = [  # (expérience, référence)
+    ("aug100add_cvae", "baseline_b_rare2x"), ("aug100add_cgan", "baseline_b_rare2x"),
+    ("aug100_cvae", "baseline_b"), ("aug100_cgan", "baseline_b"), ("aug200_cvae", "baseline_b"), ("aug200_cgan", "baseline_b"),
+    ("tstr_cvae", "baseline_b"), ("tstr_cgan", "baseline_b"), ("baseline_b_rare2x", "baseline_b")]
+LABELS = {"baseline_b": "(b)", "baseline_b_rare2x": "(b) rares × 2", "aug100add_cvae": "AUG-100 additif\nCVAE",
+          "aug100add_cgan": "AUG-100 additif\ncGAN", "aug100_cvae": "AUG-100\nCVAE", "aug100_cgan": "AUG-100\ncGAN",
+          "aug200_cvae": "AUG-200\nCVAE", "aug200_cgan": "AUG-200\ncGAN", "tstr_cvae": "TSTR CVAE", "tstr_cgan": "TSTR cGAN"}
 COLORS = {"baseline_b": "#8c8c8c", "cvae": "#257de0", "cgan": "#f47230"}
 
 
@@ -39,7 +46,11 @@ def load_preds(runs: list[str]) -> tuple[np.ndarray, np.ndarray]:
 
 def scores(y: np.ndarray, preds: np.ndarray, idx: np.ndarray, rare: list[int], k: int) -> dict[str, float]:
     """Métriques moyennées sur les graines, sur le sous-échantillon `idx` du test."""
-    vals = [_scores_from_confusion(np.bincount(y[idx] * k + p[idx], minlength=k * k).reshape(k, k), rare) for p in preds]
+    vals = []
+    for p in preds:
+        cm = np.bincount(y[idx] * k + p[idx], minlength=k * k).reshape(k, k)
+        recall = np.diag(cm) / np.maximum(cm.sum(axis=1), 1)
+        vals.append({**_scores_from_confusion(cm, rare), **{f"recall_c{c}": recall[c] for c in range(k)}})
     return {m: float(np.mean([v[m] for v in vals])) for m in KEYS}
 
 
@@ -65,24 +76,37 @@ def paired_bootstrap(df: pd.DataFrame, exp: str, ref: str, rare: list[int], n_bo
     return out
 
 
+def color_of(exp: str) -> str:
+    return COLORS["baseline_b"] if exp.startswith("baseline") else COLORS[exp.split("_")[-1]]
+
+
 def main_figure(df: pd.DataFrame, path) -> None:
-    """Rappel des classes rares par graine (points) et moyenne ± écart-type, (b) contre AUG-x par modèle."""
-    order = [e for e in ["baseline_b", "aug100_cvae", "aug200_cvae", "aug100_cgan", "aug200_cgan"] if e in set(df.experiment)]
-    fig, ax = plt.subplots(figsize=(8, 4.2))
+    """Rappel des classes rares par graine (points) et moyenne ± écart-type ; groupe « avec dilution » (référence (b))
+    et groupe « additif » (référence (b) rares × 2), chacun avec sa référence en pointillés."""
+    groups = [("Avec dilution du réel (tirages des rares fixes)", ["baseline_b", "aug100_cvae", "aug100_cgan", "aug200_cvae", "aug200_cgan"]),
+              ("Additif (images rares réelles tirées comme dans (b))", ["baseline_b_rare2x", "aug100add_cvae", "aug100add_cgan"])]
+    groups = [(t, [e for e in g if e in set(df.experiment)]) for t, g in groups]
+    groups = [(t, g) for t, g in groups if g]
+    fig, axes = plt.subplots(1, len(groups), figsize=(5.2 * len(groups) + 1, 4.4), sharey=True, squeeze=False,
+                             gridspec_kw={"width_ratios": [len(g) for _, g in groups]})
     rng = np.random.default_rng(0)
-    for i, e in enumerate(order):
-        v = df[df.experiment == e]["rare_recall"].to_numpy()
-        color = COLORS["baseline_b"] if e == "baseline_b" else COLORS[e.split("_")[1]]
-        ax.scatter(i + rng.uniform(-0.08, 0.08, len(v)), v, s=28, color=color, alpha=0.7, edgecolor="white", linewidth=0.8, zorder=3)
-        ax.errorbar(i + 0.22, v.mean(), yerr=v.std(ddof=1) if len(v) > 1 else 0, fmt="o", ms=8, color=color, capsize=4, zorder=4)
-        ax.text(i + 0.32, v.mean(), f"{v.mean():.3f}\n(n = {len(v)})", va="center", fontsize=8)
-    b = df[df.experiment == "baseline_b"]["rare_recall"].mean()
-    ax.axhline(b, color=COLORS["baseline_b"], linestyle="--", linewidth=1, zorder=1)
-    ax.set_xticks(range(len(order)), [LABELS[e] for e in order], fontsize=9, rotation=12)
-    ax.set_ylabel("Rappel moyen des classes rares (test)")
-    ax.set_title("Rappel des classes rares (dermatofibroma, vascular) — Tesla T4, protocole figé", fontsize=10)
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.grid(axis="y", alpha=0.3)
+    for ax, (title, order) in zip(axes[0], groups):
+        for i, e in enumerate(order):
+            v = df[df.experiment == e]["rare_recall"].to_numpy()
+            ax.scatter(i + rng.uniform(-0.08, 0.08, len(v)), v, s=28, color=color_of(e), alpha=0.7, edgecolor="white",
+                       linewidth=0.8, zorder=3)
+            ax.errorbar(i + 0.25, v.mean(), yerr=v.std(ddof=1) if len(v) > 1 else 0, fmt="o", ms=7, color=color_of(e),
+                        capsize=4, zorder=4)
+            ax.text(i + 0.33, v.mean(), f"{v.mean():.3f}\nn={len(v)}", va="center", fontsize=7.5)
+        ref = df[df.experiment == order[0]]["rare_recall"].mean()
+        ax.axhline(ref, color=COLORS["baseline_b"], linestyle="--", linewidth=1, zorder=1)
+        ax.set_xticks(range(len(order)), [LABELS[e] for e in order], fontsize=8.5)
+        ax.set_xlim(-0.5, len(order) - 0.2)
+        ax.set_title(title, fontsize=9.5)
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(axis="y", alpha=0.3)
+    axes[0][0].set_ylabel("Rappel moyen des classes rares (test)")
+    fig.suptitle("Rappel des classes rares (dermatofibroma, vascular) — Tesla T4, protocole figé, une graine par point", fontsize=10)
     fig.tight_layout()
     fig.savefig(path, dpi=140)
     plt.close(fig)
@@ -98,7 +122,8 @@ def main() -> None:
     df = pd.read_csv(tables / "utility.csv")
     per_class = [f"{k}_c{c}" for k in ("recall", "f1") for c in range(7)]
     summarize(df, MAIN_METRICS + per_class).to_csv(tables / "utility_summary.csv", index=False)
-    rows = [paired_bootstrap(df, e, "baseline_b", rare, args.n_boot, 0) for e in sorted(set(df.experiment)) if e != "baseline_b"]
+    present = set(df.experiment)
+    rows = [paired_bootstrap(df, e, r, rare, args.n_boot, 0) for e, r in COMPARISONS if e in present and r in present]
     local = pd.read_csv(tables / "baseline.csv")
     local = local[local.experiment == "baseline_b"].assign(experiment="baseline_b_local")
     t4 = df[(df.experiment == "baseline_b") & df.seed.isin(local.seed)]
