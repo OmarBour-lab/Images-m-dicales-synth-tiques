@@ -127,7 +127,20 @@ Toutes les expériences de la phase 6 tournent sur Kaggle (2 × Tesla T4, `confi
 .venv\Scripts\python -m src.train.train_classifier --config configs/classifier.yaml --variant aug100 --generator cgan --seed 0 --results-csv results/tables/utility.csv
 ```
 
-<<README_PHASE6>>
+Résultats (rappel moyen des deux classes rares sur le test ; écart et IC 95 % par bootstrap apparié ; `results/tables/utility_summary.csv`, `utility_vs_b.csv`, `notebooks/05_utilite.ipynb`) :
+
+| Expérience | Graines | Rappel rares | Écart (IC 95 %) |
+|---|---|---|---|
+| (b) réel + augmentation classique | 5 | 0,749 ± 0,053 | référence |
+| AUG-100 CVAE / cGAN (avec dilution du réel) | 5 | 0,638 / 0,643 | −0,111 / −0,106 (IC excluant 0) |
+| AUG-200 CVAE / cGAN (avec dilution) | 3 | 0,672 / 0,654 | −0,078 / −0,095 |
+| (b) rares × 2 | 3 | 0,727 ± 0,015 | −0,023 [−0,084 ; +0,039] vs (b) |
+| AUG-100 additif CVAE / cGAN | 3 | 0,678 / 0,696 | −0,049 / −0,030 vs (b) rares × 2 (non significatif) |
+| TSTR CVAE / cGAN (synthétique seul) | 1 | 0,367 / 0,544 | macro-F1 0,157 / 0,263 (contre 0,693) |
+
+**Conclusion** : les images synthétiques n'apportent aucun gain sur les classes rares. Quand elles remplacent une partie des tirages réels, elles font baisser le rappel ; ajoutées sans réduire l'exposition au réel, elles sont neutres ou légèrement négatives. (b) sur T4 reproduit (b) local : +0,040 [−0,021 ; +0,107].
+
+![Rappel des classes rares](results/figures/utility_rare_recall.png)
 
 ## Mémorisation (phase 7)
 

@@ -1,6 +1,6 @@
 # Avancement du projet 2 — Images médicales synthétiques
 
-_Dernière mise à jour : 2026-12-17 11:15 — phase 6 : core + extra récupérés, aug200 et control_additive en cours sur Kaggle ; phase 9 en cours_
+_Dernière mise à jour : 2026-12-17 13:10 — toutes les phases terminées ; rien ne tourne_
 
 ## Vue d'ensemble
 | Phase | Statut | Preuve |
@@ -11,15 +11,15 @@ _Dernière mise à jour : 2026-12-17 11:15 — phase 6 : core + extra récupér�
 | 3 — CVAE | ✅ terminée | commit `b5da17d`, `runs/20261216-195650_cvae_s0`, `results/samples/cvae/` |
 | 4 — cGAN | ✅ terminée (run 2) | `runs/20261217-011158_cgan_s0` (best.pt epoch 130, FID 90,8), `results/tables/cgan_fid_curve.csv`, `results/samples/cgan/` ; run 1 effondré dans `runs/old_cgan_collapse/` |
 | 5 — Qualité de génération | ✅ terminée | commit `b995e55`, `results/tables/generation_quality.csv`, `notebooks/04_generation.ipynb` |
-| 6 — Utilité pour le classifieur | 🔄 core + extra faits ; aug200 et control_additive en cours | commit `d133fdb`, `data/synthetic/`, blocs `phase6_core`, `phase6_extra`, `aug200` |
+| 6 — Utilité pour le classifieur | ✅ terminée (T4) | `results/tables/utility*.csv`, `notebooks/05_utilite.ipynb`, `results/figures/utility_rare_recall.png`, commits `07326d8`, `b84415e`, `b4699ff` |
 | 7 — Mémorisation | ✅ terminée | commit `76804e3`, `results/tables/memorization*.csv`, `results/figures/memorization/CONCLUSION.md` |
 | 8 — Démo | ✅ terminée | commit `faefab3`, `demo/app.py`, `demo/screenshot_*.jpg` |
-| 9 — Documentation et rapport | 🔄 MODEL_CARD et ETHIQUE faits | `docs/MODEL_CARD.md`, `docs/ETHIQUE.md` |
+| 9 — Documentation et rapport | ✅ terminée | `README.md`, `docs/MODEL_CARD.md`, `docs/ETHIQUE.md`, `report/rapport.md` |
 
-## 📍 État actuel (2026-12-17 11:15)
-- **Phase 6** : `phase6_core` et `phase6_extra` récupérés (17 runs T4, commits `1d2090a`, `07326d8`). AUG-100 < (b) sur le rappel des rares (−0,11, IC excluant 0). **Biais de dilution** détecté (le synthétique remplace la moitié des tirages réels des rares) → bloc **`control_additive`** lancé à 11:10 (fin ≈ 12:55) ; **`aug200`** en cours depuis ≈ 10:40 (fin ≈ 11:50).
-- Phases 5, 7, 8 terminées ; phase 9 : MODEL_CARD, ETHIQUE, brouillon du rapport (section 5 et conclusion à écrire après les contrôles).
-- Durée mesurée d'un run de classifieur sur T4 : ≈ 20 min.
+## 📍 État actuel (2026-12-17 13:10)
+- **Toutes les phases (0 à 9) sont terminées** ; rien ne tourne (ni en local, ni sur Kaggle).
+- Phase 6 (T4, 32 runs) : AUG-100 avec dilution < (b) (rappel rares −0,11, IC excluant 0) ; contrôle additif contre (b) rares × 2 : −0,049 et −0,030, non significatifs → aucun gain du synthétique ; la baisse en pratique vient surtout de la dilution du réel.
+- Livrables : README final, rapport `report/rapport.md`, notebooks 01-05, MODEL_CARD, ETHIQUE, démo.
 
 ## ☁️ Kaggle
 - **Compte vérifié** (2026-12-17 matin) ; **authentification OK** (`kaggle kernels list --mine`, jeton dans `~/.kaggle/access_token` — ne jamais lire ce fichier).
@@ -140,13 +140,10 @@ Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,
 - 2026-12-16 — ~~progress.md non versionné~~ (remplacé, voir plus haut) — `projet.md` et `progress.md` ignorés par Git et retirés du suivi (restent en local) — décision de l'utilisateur. Historique réécrit (filter-branch) pour qu'ils n'apparaissent dans aucun commit : phase 0 = `4b7d34e`, gitignore = `d0dd96c` ; le commit `docs(progress)` vide a disparu. Conséquence : le commit `docs(progress)` de fin de session (projet.md §9) ne contient plus progress.md ; les preuves restent les commits de code et les fichiers de résultats.
 
 ## ➡️ Prochaine étape
-Reprise après une coupure éventuelle du PC (12:15-13:00) ; Kaggle continue seul.
-1. Statut : `.venv\Scripts\kaggle kernels status omarbourezgui/projetimagemed-aug200` et `…-control-additive` (fins estimées ≈ 11:50 et ≈ 12:55).
-2. Récupération (dès COMPLETE) : `.venv\Scripts\python scripts/kaggle_fetch.py aug200` puis `… control_additive` ; vérifier `git status` (seul `results/tables/utility.csv` doit changer ; `git checkout --` sur les autres CSV si leurs fins de ligne changent) et l'absence de `Traceback` dans `kaggle_out/<bloc>/out/logs/gpu*.log` (aug200 : 3 runs par GPU ; contrôle : 5 et 4).
-3. Analyse : `.venv\Scripts\python -m src.eval.utility` puis `cd notebooks; ..\.venv\Scripts\jupyter nbconvert --to notebook --execute --inplace 05_utilite.ipynb` ; lecture finale dans le builder du notebook 05 (comparaison principale : AUG-100 additif contre (b) rares × 2 ; AUG-100 / AUG-200 contre (b) = effet en pratique avec dilution ; AUG-200 = 1/3 de tirages réels pour les rares ; lien avec les phases 5 et 7).
-4. Rapport : remplacer `<<PHASE6>>` et `<<CONCLUSION>>` dans `report/rapport.md` ; README final (phases 5-9, commandes, résultats) ; progress.md + commit `docs(progress): session du 2026-12-17`.
+Projet complet. Restent éventuellement : relecture du rapport par l'utilisateur, mise en page (PDF) ou soutenance ; ajout du remote GitHub et push quand l'URL est fournie. Pour tout recalculer : commandes du README (sections par phase).
 
 ## 📓 Journal des sessions
+- 2026-12-17 (jour) — Phase 6 entière sur Kaggle T4 (core, extra, aug200, contrôle additif : 32 runs) ; phases 5, 7, 8 en local ; biais de dilution détecté et contrôlé ; README, MODEL_CARD, ETHIQUE, rapport, notebooks 04 et 05. Conclusion : pas de gain du synthétique sur les classes rares.
 - 2026-12-17 (matin) — Bilan (baseline v4, cGAN run 2) ; Kaggle vérifié, « T4 x2 » par la CLI, correction UTF-8, bloc `test` lancé ; damier du CVAE non corrigé (décision).
 - 2026-12-17 (nuit) — Baseline v4 terminée (b : macro-F1 0,692, rappel rares 0,731) ; cGAN run 2 (n_dis 2 + TTUR) réussi : FID 90,8, plus d'effondrement.
 - 2026-12-16 (5) — Plan réduit (vendredi) ; protocole figé du classifieur et relance v4 ; journal des expériences ; cGAN (FID accélérée) lancé en local, effondrement de mode ; infrastructure Kaggle prête, non lancée (compte non vérifié).

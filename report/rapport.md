@@ -8,7 +8,7 @@ Dans les jeux d'images médicales, les classes les plus importantes sont souvent
 
 **Question de recherche.** L'ajout d'images synthétiques générées par un CVAE ou un GAN conditionnel améliore-t-il la détection des classes rares, par rapport à un classifieur entraîné sur les seules images réelles avec une augmentation classique et un sur-échantillonnage ?
 
-Contributions : (i) deux générateurs conditionnels 64 × 64 (CVAE, cGAN à projection) ; (ii) une évaluation de leur qualité (FID, KID, précision / rappel génératifs, taux de bonne classe) ; (iii) une comparaison à budget d'entraînement égal contre une référence forte (b), sur 5 graines et le même GPU ; (iv) une analyse de mémorisation (plus proches voisins L2 et LPIPS).
+Contributions : (i) deux générateurs conditionnels 64 × 64 (CVAE, cGAN à projection) ; (ii) une évaluation de leur qualité (FID, KID, précision / rappel génératifs, taux de bonne classe) ; (iii) une comparaison à budget d'entraînement égal contre une référence forte (b), sur 5 graines et le même GPU, avec un contrôle qui sépare l'effet des images synthétiques de la dilution du réel ; (iv) une analyse de mémorisation (plus proches voisins L2 et LPIPS).
 
 ## 2. Données
 
@@ -53,7 +53,9 @@ Tous les chiffres viennent de `results/tables/utility_summary.csv` et `utility_v
 | AUG-200 cGAN (dilution) | 3 | 0,654 ± 0,069 | 0,493 | 0,816 | 0,661 | −0,095 [−0,173 ; −0,011] |
 | TSTR CVAE | 1 | 0,367 | 0,043 | 0,690 | 0,157 | −0,383 [−0,518 ; −0,254] |
 | TSTR cGAN | 1 | 0,544 | 0,261 | 0,828 | 0,263 | −0,205 [−0,333 ; −0,075] |
-<<CONTROLE_LIGNES>>
+| (b) rares × 2 (réf. de l'additif) | 3 | 0,727 ± 0,015 | 0,580 | 0,874 | 0,683 | −0,023 [−0,084 ; +0,039] vs (b) |
+| AUG-100 additif CVAE | 3 | 0,678 ± 0,065 | 0,551 | 0,805 | 0,671 | −0,049 [−0,121 ; +0,019] vs (b) × 2 |
+| AUG-100 additif cGAN | 3 | 0,696 ± 0,065 | 0,565 | 0,828 | 0,677 | −0,030 [−0,096 ; +0,037] vs (b) × 2 |
 
 _Tableau 2 — Utilité des images synthétiques (rappel sur le test réel)._
 
@@ -61,7 +63,7 @@ _Tableau 2 — Utilité des images synthétiques (rappel sur le test réel)._
 
 **Effet en pratique (avec dilution).** Ajouter les images synthétiques à la recette de (b) **fait baisser** le rappel des classes rares d'environ 0,1, pour les deux générateurs. AUG-100 cGAN est sous (b) pour chacune des 5 graines. La baisse porte presque entièrement sur **dermatofibroma** (0,64 → 0,44-0,49). Les lésions vasculaires, reconnaissables à leur couleur, varient peu. Le macro-F1 baisse de 0,02 à 0,04. La classe intermédiaire de contrôle (actinic keratoses, 0,515 dans (b)) n'est pas dégradée par AUG-100 (+0,03 et +0,01). Elle l'est un peu par AUG-200 CVAE (−0,061 [−0,124 ; −0,001], 3 graines), à la limite de la significativité. Dans cette variante, le nombre de tirages des classes rares est fixé à celui de (b). Les images rares réelles sont donc vues 2 fois (AUG-100) ou 3 fois (AUG-200) moins souvent (`results/tables/sampling_check.csv`). Pourtant, AUG-200 n'est pas plus bas qu'AUG-100. Et le CVAE, beaucoup moins bon que le cGAN en phase 5, fait aussi bien que lui ici.
 
-**Effet du synthétique lui-même (contrôle additif).** <<CONTROLE_TEXTE>>
+**Effet du synthétique lui-même (contrôle additif).** Pour séparer l'effet des images synthétiques de celui de la dilution, chaque image rare réelle a été tirée exactement comme dans (b), avec le synthétique en plus (AUG-100 additif). La référence à tirages égaux est (b) avec les classes rares tirées deux fois plus souvent. Résultat : **aucun gain**. Les écarts sont légèrement négatifs et non significatifs : −0,049 [−0,121 ; +0,019] pour le CVAE, −0,030 [−0,096 ; +0,037] pour le cGAN. Sur dermatofibroma, ils valent −0,029 et −0,014. Doubler le sur-échantillonnage du réel n'apporte rien non plus (−0,023 [−0,084 ; +0,039] par rapport à (b)). **L'essentiel de la baisse observée en pratique vient donc de la dilution du réel** : environ 0,05 à 0,07 du rappel est récupéré quand les images rares réelles retrouvent leur fréquence de (b). Les images synthétiques elles-mêmes sont, au mieux, neutres. Les images réelles des classes rares ont une valeur que ces images synthétiques ne remplacent pas. Doubler leur fréquence n'apporte rien, mais la réduire coûte. Limite : 3 graines pour le contrôle, d'où des IC d'environ ± 0,07.
 
 **TSTR.** Un classifieur entraîné uniquement sur des images synthétiques reste loin du réel (macro-F1 0,263 avec le cGAN, 0,157 avec le CVAE, contre 0,693). L'ordre des générateurs est le même qu'en phase 5. Le cGAN suffit à retrouver le rappel vascular de (b) (0,83), mais pas celui de dermatofibroma (0,26). Le CVAE ne transmet presque rien de dermatofibroma (0,04).
 
@@ -99,7 +101,11 @@ Aucune image générée n'est aussi proche du train que les 1 % de paires test �
 
 ## 9. Conclusion
 
-<<CONCLUSION>>
+Sur DermaMNIST 64 × 64, des images synthétiques produites par un CVAE ou un cGAN conditionnels **n'améliorent pas** la détection des classes rares par rapport à une augmentation classique avec sur-échantillonnage (b). En pratique, quand elles remplacent une partie des tirages d'images réelles, elles la **dégradent** : environ −0,1 de rappel des classes rares, surtout pour dermatofibroma. Ajoutées sans réduire l'exposition au réel, elles sont neutres ou légèrement négatives (écarts non significatifs). La réponse à la question de recherche est donc **non** dans ce cadre.
+
+Les phases 5 et 7 expliquent ce résultat. Le cGAN est fidèle mais très peu divers (rappel génératif 0,02, quelques modes par classe rare), et ses dermatofibromes ressemblent à des lésions génériques. Le CVAE est flou et ses images sont classées en nævus. Aucun des deux n'apporte l'information qui manque aux classes rares, et la qualité mesurée en phase 5 prédit cette absence de gain. Les générateurs ne recopient pas le train, mais avec 80 à 99 images par classe, ils n'en apprennent pas beaucoup plus que l'augmentation classique.
+
+**Perspectives** : générateurs plus divers (diffusion, pré-entraînement sur des données dermatologiques plus larges, résolution plus haute) ; filtrage des images générées (classe reconnue, distance au train) ; plusieurs graines pour les générateurs ; validation externe sur des phototypes variés ; conditionnement par masque de lésion.
 
 ## Références
 

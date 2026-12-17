@@ -26,7 +26,7 @@ DermaMNIST (MedMNIST+, 64 × 64), dérivé de HAM10000, licence **CC BY-NC 4.0**
 - Qualité (`results/tables/generation_quality.csv`, référence = test réel) : cGAN FID 89,4, KID 0,036, précision 0,81, rappel 0,02 ; CVAE FID 235,5, KID 0,247, précision 0,08, rappel 0 ; témoin réel FID 13,2.
 - Classe reconnue par le classifieur (b) : cGAN dermatofibroma 0,55, vascular 0,87, mélanome 0,25 ; CVAE nævus 0,985, presque 0 ailleurs sauf vascular 0,40 et dermatofibroma 0,23.
 - Mémorisation (`results/figures/memorization/CONCLUSION.md`) : pas de copie détectée, mais une forte concentration des modes du cGAN sur les classes rares.
-- Utilité pour le classifieur : voir `results/tables/utility_summary.csv`, `utility_vs_b.csv` et `notebooks/05_utilite.ipynb`.
+- Utilité pour le classifieur (`results/tables/utility_summary.csv`, `utility_vs_b.csv`, `notebooks/05_utilite.ipynb`) : **aucun gain** sur les classes rares. AUG-100 avec dilution du réel : −0,11 de rappel des rares contre (b) ; AUG-100 additif contre (b) rares × 2 : −0,049 (CVAE) et −0,030 (cGAN), non significatifs.
 
 ## Limites et biais
 
