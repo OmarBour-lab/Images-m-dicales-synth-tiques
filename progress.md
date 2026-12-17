@@ -1,6 +1,8 @@
 # Avancement du projet 2 — Images médicales synthétiques
 
-_Dernière mise à jour : 2026-12-17 13:10 — toutes les phases terminées ; rien ne tourne_
+_Dernière mise à jour : 2026-12-17 — **PROJET TERMINÉ** ; rien ne tourne_
+
+> **Statut : terminé.** Rapport `report/rapport.md` (7 pages A4), soutenance `report/soutenance.pptx` (12 diapositives avec notes), `report/QUESTIONS_JURY.md`, 48 tests passés.
 
 ## Vue d'ensemble
 | Phase | Statut | Preuve |
@@ -14,9 +16,9 @@ _Dernière mise à jour : 2026-12-17 13:10 — toutes les phases terminées ; ri
 | 6 — Utilité pour le classifieur | ✅ terminée (T4) | `results/tables/utility*.csv`, `notebooks/05_utilite.ipynb`, `results/figures/utility_rare_recall.png`, commits `07326d8`, `b84415e`, `b4699ff` |
 | 7 — Mémorisation | ✅ terminée | commit `76804e3`, `results/tables/memorization*.csv`, `results/figures/memorization/CONCLUSION.md` |
 | 8 — Démo | ✅ terminée | commit `faefab3`, `demo/app.py`, `demo/screenshot_*.jpg` |
-| 9 — Documentation et rapport | ✅ terminée | `README.md`, `docs/MODEL_CARD.md`, `docs/ETHIQUE.md`, `report/rapport.md` |
+| 9 — Documentation et rapport | ✅ terminée | `README.md`, `docs/MODEL_CARD.md`, `docs/ETHIQUE.md`, `report/rapport.md`, `report/soutenance.pptx`, `report/QUESTIONS_JURY.md` |
 
-## 📍 État actuel (2026-12-17 13:10)
+## 📍 État actuel (2026-12-17, fin)
 - **Toutes les phases (0 à 9) sont terminées** ; rien ne tourne (ni en local, ni sur Kaggle).
 - Phase 6 (T4, 32 runs) : AUG-100 avec dilution < (b) (rappel rares −0,11, IC excluant 0) ; contrôle additif contre (b) rares × 2 : −0,049 et −0,030, non significatifs → aucun gain du synthétique ; la baisse en pratique vient surtout de la dilution du réel.
 - Livrables : README final, rapport `report/rapport.md`, notebooks 01-05, MODEL_CARD, ETHIQUE, démo.

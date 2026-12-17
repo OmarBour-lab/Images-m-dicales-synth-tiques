@@ -6,15 +6,22 @@ __pycache__/
 
 # Données et artefacts lourds
 data/raw/
+data/synthetic/
 checkpoints/
 runs/
 results/cache/
 *.pt
 *.ckpt
+*.pth
 *.npz
 
 # Fichiers d'instructions (locaux, non publiés) ; progress.md est versionné
 projet.md
+
+# Secrets
+.kaggle/
+kaggle.json
+.env
 
 # Sorties téléchargées depuis Kaggle
 kaggle_out/

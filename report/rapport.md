@@ -40,6 +40,10 @@ Le **cGAN** produit des images fidèles : sa précision égale celle du réel, e
 
 Le classifieur (b) reconnaît mieux la classe demandée sur les images du cGAN que sur les vraies images pour les classes rares : dermatofibroma 0,55 contre 0,48, vascular 0,87 contre 0,79. C'est l'inverse pour le mélanome (0,25 contre 0,54). Des images plus « typiques » que le réel sont plus faciles à classer, ce qui est cohérent avec leur faible diversité. Les images du CVAE sont presque toutes classées en nævus (0,985). Seules les lésions vasculaires (0,40) et, en partie, les dermatofibromes (0,23) gardent un signal de classe, porté par la couleur et la forme (figure 1, `results/samples/real_cvae_cgan.png`).
 
+![Réel, CVAE, cGAN](../results/samples/real_cvae_cgan.png)
+
+_Figure 1 — 4 images réelles du test, 4 CVAE et 4 cGAN par classe ; les images générées portent le bandeau « SYNTHÉTIQUE »._
+
 ## 5. Utilité pour le classifieur
 
 Tous les chiffres viennent de `results/tables/utility_summary.csv` et `utility_vs_b.csv` (Tesla T4, protocole figé). La référence est (b) T4, 5 graines. Les différences sont des moyennes sur les graines, avec un IC 95 % par bootstrap apparié sur le test.

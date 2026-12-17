@@ -25,6 +25,19 @@ Sur Colab/Kaggle, PyTorch est déjà fourni : `pip install -r requirements.txt` 
 .venv\Scripts\python -m pytest -q                # tests rapides (passent aussi sans GPU)
 ```
 
+## Tout relancer (ordre)
+
+1. Installation et vérifications (ci-dessus).
+2. Données : `data/download.py`, puis `src.data.dermamnist` (phase 1).
+3. Références (a) et (b) en local : `src.train.train_classifier --variant a|b`, puis `src.eval.summarize` (phase 2).
+4. Générateurs : `src.train.train_cvae`, `src.train.train_cgan` (phases 3 et 4). **Reporter les dossiers `runs/<date>_cvae_s0` et `runs/<date>_cgan_s0` obtenus dans `configs/generate.yaml`**, ainsi que le checkpoint du classifieur (b) graine 0 dans `configs/eval.yaml`.
+5. Images synthétiques : `src.generate` ; qualité : `src.eval.gen_quality` (phase 5).
+6. Utilité sur Kaggle : `scripts/kaggle_run.py <bloc>` puis `scripts/kaggle_fetch.py <bloc>` pour `phase6_core`, `phase6_extra`, `aug200` et `control_additive`, puis `src.eval.utility` (phase 6).
+7. Mémorisation : `src.eval.memorization`, puis `src.eval.near_duplicates` (phase 7).
+8. Démo : `demo/app.py` (phase 8). Notebooks : `jupyter nbconvert --execute` sur `notebooks/0*.ipynb`.
+
+Les commandes exactes sont données dans chaque section ci-dessous. Les données (`data/raw/`, `data/synthetic/`), les runs et les checkpoints ne sont pas dans Git : ils sont recréés par ces étapes.
+
 ## Configuration matérielle
 
 Seul le fichier `configs/hardware/<local|colab|kaggle>.yaml` change d'une machine à l'autre : device, précision AMP (`bf16` / `fp16` / `fp32`), batch size, accumulation de gradients, workers.
@@ -123,6 +136,7 @@ Toutes les expériences de la phase 6 tournent sur Kaggle (2 × Tesla T4, `confi
 .venv\Scripts\python scripts/kaggle_run.py phase6_core          # publie le code + images synthétiques, lance le notebook
 .venv\Scripts\python scripts/kaggle_fetch.py phase6_core        # récupère et importe les résultats (utility.csv, runs/)
 .venv\Scripts\python -m src.eval.utility                        # résumés, bootstrap apparié, figure principale
+.venv\Scripts\python -m src.eval.sampling_check                 # vérifie les tirages par epoch (dilution, additif)
 # en local, une variante : --variant aug100|aug200|aug100add|b_rare2x|tstr --generator cvae|cgan
 .venv\Scripts\python -m src.train.train_classifier --config configs/classifier.yaml --variant aug100 --generator cgan --seed 0 --results-csv results/tables/utility.csv
 ```
