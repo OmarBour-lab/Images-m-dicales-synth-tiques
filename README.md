@@ -27,7 +27,7 @@ Sur Colab/Kaggle, PyTorch est déjà fourni : `pip install -r requirements.txt` 
 
 ## Configuration matérielle
 
-Seul le fichier `configs/hardware/<local|colab>.yaml` change d'une machine à l'autre : device, précision AMP (`bf16` / `fp16` / `fp32`), batch size, accumulation de gradients, workers.
+Seul le fichier `configs/hardware/<local|colab|kaggle>.yaml` change d'une machine à l'autre : device, précision AMP (`bf16` / `fp16` / `fp32`), batch size, accumulation de gradients, workers.
 
 ## Données (phase 1)
 
@@ -45,12 +45,12 @@ ResNet-18 adapté au 64 × 64 (premier conv 3 × 3 stride 1, sans maxpool, poids
 - (a) sans augmentation ;
 - (b) flips, rotations, jitter de couleur + sur-échantillonnage des classes rares (chaque classe rare tirée en moyenne autant que la classe intermédiaire).
 
-Règle commune à toutes les expériences du classifieur (phase 6 comprise) : au plus 50 epochs, **arrêt anticipé** si le macro-F1 de validation ne s'améliore plus pendant 10 epochs, et meilleur checkpoint choisi sur ce même macro-F1 de validation. Le test n'est évalué qu'une fois, sur ce checkpoint, avec des IC 95 % par bootstrap.
+**Protocole figé**, commun à toutes les expériences du classifieur (phase 6 comprise) : budget fixe de 80 epochs de 7 007 images tirées par le sampler, cosinus sur 80 epochs, pas d'arrêt anticipé, évaluation principale sur le **checkpoint final** (le meilleur checkpoint de validation est gardé comme information secondaire). Test avec IC 95 % par bootstrap. Historique des versions v1 à v3 : `docs/JOURNAL_EXPERIENCES.md`.
 
 ```powershell
 # essai rapide (non écrit dans baseline.csv)
 .venv\Scripts\python -m src.train.train_classifier --config configs/classifier.yaml --variant b --subset 500 --epochs 1
-# série complète : 2 variantes × 3 graines (≈ 7 à 13 min par run sur la RTX A500)
+# série complète : 2 variantes × 3 graines (≈ 20 min par run sur la RTX A500)
 foreach ($v in "a", "b") { foreach ($s in 0, 1, 2) { .venv\Scripts\python -m src.train.train_classifier --config configs/classifier.yaml --variant $v --seed $s } }
 .venv\Scripts\python -m src.eval.summarize results/tables/baseline.csv     # moyenne ± écart-type
 .venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace notebooks/02_baseline.ipynb
@@ -78,3 +78,77 @@ CVAE 64 × 64 conditionné par la classe (one-hot), latent 128, perte = reconstr
 ```
 
 Sorties : `results/samples/cvae/` (échantillons par classe, reconstructions, interpolation latente ; chaque image générée porte la mention **SYNTHÉTIQUE**) et `results/figures/cvae_losses.png`. Les images sont floues (typique d'un VAE) ; la classe est surtout portée par la couleur et la forme globale.
+
+## GAN conditionnel (phase 4)
+
+cDCGAN : générateur à upsampling + convolution 3 × 3 et embedding de classe, discriminateur à spectral norm et projection, perte hinge, EMA du générateur, 2 pas de D par pas de G, TTUR (lr 1e-4 / 4e-4). FID toutes les 10 epochs sur la validation, meilleur checkpoint sur la FID. Un premier run s'est effondré (une image par classe, FID 251, archivé dans `runs/old_cgan_collapse/`). Le second atteint une FID de **90,8** (epoch 130).
+
+```powershell
+.venv\Scripts\python -m src.train.train_cgan --config configs/cgan.yaml          # ≈ 45 min sur la RTX A500
+```
+
+Sorties : `results/samples/cgan/`, `results/tables/cgan_fid_curve.csv`, `results/figures/cgan_*.png`.
+
+## Images synthétiques
+
+```powershell
+.venv\Scripts\python -m src.generate --config configs/generate.yaml   # data/synthetic/<cvae|cgan>/{rare,tstr}.npz
+```
+
+Générées une seule fois, à graine fixe, **sans bandeau** (ce sont des données d'entraînement, vérifiées par `tests/test_phase6.py`). `rare.npz` contient 2 × l'effectif réel de chaque classe rare, `tstr.npz` les effectifs du train réel pour toutes les classes.
+
+## Qualité des images générées (phase 5)
+
+```powershell
+.venv\Scripts\python -m src.eval.gen_quality --config configs/eval.yaml     # ≈ 6 min
+```
+
+Référence : test réel. Détails : `notebooks/04_generation.ipynb`, `results/tables/generation_quality.csv`.
+
+| | FID | KID | Précision | Rappel |
+|---|---|---|---|---|
+| Réel (train, témoin) | 13,2 | 0,000 | 0,78 | 0,78 |
+| cGAN | 89,4 | 0,036 | 0,81 | 0,02 |
+| CVAE | 235,5 | 0,247 | 0,08 | 0,00 |
+
+Le cGAN est fidèle mais peu divers ; le CVAE est flou, et ses images sont presque toutes classées en nævus par le classifieur (b).
+
+![Réel / CVAE / cGAN](results/samples/real_cvae_cgan.png)
+
+## Utilité pour le classifieur (phase 6, Kaggle T4)
+
+Toutes les expériences de la phase 6 tournent sur Kaggle (2 × Tesla T4, `configs/hardware/kaggle.yaml`), (b) compris, pour comparer sur le même matériel. Les blocs sont définis dans `configs/kaggle.yaml`.
+
+```powershell
+.venv\Scripts\python scripts/kaggle_run.py phase6_core          # publie le code + images synthétiques, lance le notebook
+.venv\Scripts\python scripts/kaggle_fetch.py phase6_core        # récupère et importe les résultats (utility.csv, runs/)
+.venv\Scripts\python -m src.eval.utility                        # résumés, bootstrap apparié, figure principale
+# en local, une variante : --variant aug100|aug200|aug100add|b_rare2x|tstr --generator cvae|cgan
+.venv\Scripts\python -m src.train.train_classifier --config configs/classifier.yaml --variant aug100 --generator cgan --seed 0 --results-csv results/tables/utility.csv
+```
+
+<<README_PHASE6>>
+
+## Mémorisation (phase 7)
+
+```powershell
+.venv\Scripts\python -m src.eval.memorization --config configs/memorization.yaml
+```
+
+Plus proche voisin dans le train en pixels puis en LPIPS, comparé aux distances test réel → train. **Pas de copie détectée**, mais le cGAN concentre ses images des classes rares autour de quelques voisins du train. Conclusion : `results/figures/memorization/CONCLUSION.md`.
+
+## Démo (phase 8)
+
+```powershell
+.venv\Scripts\python demo/app.py                 # http://127.0.0.1:7860 ; --share sur Colab ; --device cpu
+```
+
+Choix du modèle, de la classe, du nombre d'images et de la graine. Chaque image porte le bandeau « SYNTHÉTIQUE », avec un avertissement non clinique. Les checkpoints (`runs/…/best.pt`, voir `configs/generate.yaml`) ne sont pas dans Git.
+
+![Démo](demo/screenshot_cgan.jpg)
+
+## Documentation
+
+- Rapport : `report/rapport.md`
+- Fiche des modèles : `docs/MODEL_CARD.md` ; éthique : `docs/ETHIQUE.md` ; données : `data/DATASHEET.md`
+- Journal des expériences (séries abandonnées comprises) : `docs/JOURNAL_EXPERIENCES.md`
