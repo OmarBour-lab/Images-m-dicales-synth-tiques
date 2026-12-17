@@ -1,0 +1,26 @@
+# Phase 5 — qualité des images générées (src/eval/gen_quality.py)
+data_config: configs/data.yaml
+generate_config: configs/generate.yaml        # checkpoints du CVAE et du cGAN
+models: [cvae, cgan]
+reference_split: test                         # images réelles de référence (jamais vues par les générateurs)
+cache_dir: results/cache
+out_csv: results/tables/generation_quality.csv
+grid_path: results/samples/real_cvae_cgan.png
+figures_dir: results/figures
+
+seed_eval: 300000            # graine = seed_eval + classe (indépendante des jeux de la phase 6)
+n_per_class: 1000            # métriques par classe : 1000 images générées par classe
+# Métriques globales : images générées dans les mêmes proportions de classes que le test (même nombre d'images)
+inception_batch_size: 64
+
+kid:
+  n_subsets: 100
+  max_subset_size: 1000      # taille des sous-ensembles = min(max, n réel, n généré)
+prdc_k: 3                    # précision / rappel génératifs (Kynkäänniemi et al., 2019), k plus proches voisins
+
+classifier:                  # taux de bonne classe : classifieur (b) v4 graine 0, checkpoint final
+  config: configs/classifier.yaml
+  checkpoint: runs/20261216-215452_baseline_b_s0/last.pt
+  batch_size: 256
+
+grid_n_per_source: 4         # grille : 4 réelles (test) | 4 CVAE | 4 cGAN par classe
