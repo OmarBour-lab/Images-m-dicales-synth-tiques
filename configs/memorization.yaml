@@ -1,0 +1,13 @@
+# Phase 7 — mémorisation (src/eval/memorization.py)
+data_config: configs/data.yaml
+synthetic_dir: data/synthetic     # images de la phase 6 (src/generate.py), sans bandeau
+models: [cvae, cgan]
+n_per_class_tstr: 150             # + rare.npz en entier (images réellement ajoutées en AUG-x)
+lpips_net: alex
+lpips_candidates: 20              # LPIPS calculée sur les 20 plus proches voisins L2 (pré-filtrage)
+reference_quantile: 0.01          # seuil de « très proche » : 1er centile des distances test réel → train
+rare_classes: [3, 6]              # classes rares (results/tables/class_counts.csv)
+control_class: 5                  # classe majoritaire (nævus), pour comparaison de la concentration des voisins
+n_pairs: 10
+tables_dir: results/tables
+figures_dir: results/figures/memorization
