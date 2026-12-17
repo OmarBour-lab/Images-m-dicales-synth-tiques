@@ -84,12 +84,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("block")
     parser.add_argument("--prepare-only", action="store_true", help="Génère kaggle/<bloc>/ sans rien publier")
+    parser.add_argument("--skip-code", action="store_true", help="Réutilise le dataset de code déjà publié (code inchangé)")
     args = parser.parse_args()
     folder = write_block(args.block)
     print("Bloc préparé :", folder)
     if args.prepare_only:
         return
-    push_code(f"code pour le bloc {args.block}")
+    if not args.skip_code:
+        push_code(f"code pour le bloc {args.block}")
     res = subprocess.run([KAGGLE, "kernels", "push", "-p", str(folder), "--accelerator", load_cfg()["accelerator"]],
                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     print(res.stdout.strip(), res.stderr.strip(), sep="\n")
