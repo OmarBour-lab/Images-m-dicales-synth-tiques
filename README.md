@@ -65,7 +65,7 @@ Résultats sur le test, protocole figé v4 (80 epochs de 7 007 images, checkpoin
 | (a) sans augmentation | 0,556 ± 0,021 | 0,542 ± 0,011 | 0,918 ± 0,002 | 0,520 ± 0,021 | 0,246 ± 0,025 | 0,793 ± 0,034 | 33-63 |
 | (b) augmentation + sur-échantillonnage | 0,692 ± 0,023 | 0,678 ± 0,027 | 0,960 ± 0,001 | 0,731 ± 0,085 | 0,623 ± 0,133 | 0,839 ± 0,040 | 68-77 |
 
-La variante (b) est la référence que les images synthétiques devront battre (phase 6).
+La variante (b) est la référence que les images synthétiques devront battre. En phase 6, elle est relancée sur T4 (5 graines) et c'est cette version qui sert de référence ; les chiffres locaux ci-dessus ne servent qu'à vérifier la reproductibilité entre GPU.
 
 ## CVAE conditionnel (phase 3)
 
@@ -131,14 +131,16 @@ Résultats (rappel moyen des deux classes rares sur le test ; écart et IC 95 % 
 
 | Expérience | Graines | Rappel rares | Écart (IC 95 %) |
 |---|---|---|---|
-| (b) réel + augmentation classique | 5 | 0,749 ± 0,053 | référence |
+| **(b) T4** réel + augmentation classique | 5 | 0,749 ± 0,053 | **référence de la phase 6** |
 | AUG-100 CVAE / cGAN (avec dilution du réel) | 5 | 0,638 / 0,643 | −0,111 / −0,106 (IC excluant 0) |
 | AUG-200 CVAE / cGAN (avec dilution) | 3 | 0,672 / 0,654 | −0,078 / −0,095 |
-| (b) rares × 2 | 3 | 0,727 ± 0,015 | −0,023 [−0,084 ; +0,039] vs (b) |
+| (b) rares × 2 | 3 | 0,727 ± 0,015 | −0,023 [−0,084 ; +0,039] vs (b) ; graines communes 0-2 : −0,045 [−0,115 ; +0,028] |
 | AUG-100 additif CVAE / cGAN | 3 | 0,678 / 0,696 | −0,049 / −0,030 vs (b) rares × 2 (non significatif) |
 | TSTR CVAE / cGAN (synthétique seul) | 1 | 0,367 / 0,544 | macro-F1 0,157 / 0,263 (contre 0,693) |
 
-**Conclusion** : les images synthétiques n'apportent aucun gain sur les classes rares. Quand elles remplacent une partie des tirages réels, elles font baisser le rappel ; ajoutées sans réduire l'exposition au réel, elles sont neutres ou légèrement négatives. (b) sur T4 reproduit (b) local : +0,040 [−0,021 ; +0,107].
+**Conclusion** : les images synthétiques n'apportent aucun gain sur les classes rares. Quand elles remplacent une partie des tirages réels, elles font baisser le rappel ; ajoutées sans réduire l'exposition au réel, elles sont neutres ou légèrement négatives. Doubler le sur-échantillonnage du réel n'apporte pas de gain mesurable non plus.
+
+**Référence** : toutes les comparaisons se font contre (b) T4 (5 graines, 0,749 ± 0,053). (b) local de la phase 2 (RTX A500, 3 graines, 0,731 ± 0,085) sert uniquement à vérifier la reproductibilité entre GPU : +0,040 [−0,021 ; +0,107].
 
 ![Rappel des classes rares](results/figures/utility_rare_recall.png)
 
@@ -146,9 +148,12 @@ Résultats (rappel moyen des deux classes rares sur le test ; écart et IC 95 % 
 
 ```powershell
 .venv\Scripts\python -m src.eval.memorization --config configs/memorization.yaml
+.venv\Scripts\python -m src.eval.near_duplicates --config configs/memorization.yaml   # quasi-doublons test → train
 ```
 
-Plus proche voisin dans le train en pixels puis en LPIPS, comparé aux distances test réel → train. **Pas de copie détectée**, mais le cGAN concentre ses images des classes rares autour de quelques voisins du train. Conclusion : `results/figures/memorization/CONCLUSION.md`.
+Plus proche voisin dans le train en pixels puis en LPIPS, comparé aux distances test réel → train. **Pas de copie quasi exacte**, mais le cGAN concentre ses images des classes rares autour de quelques voisins du train, et environ un quart de ses images sont aussi proches du train que deux photos d'une même lésion. Conclusion : `results/figures/memorization/CONCLUSION.md`.
+
+**Limite importante — quasi-doublons test → train.** HAM10000 contient plusieurs photos d'une même lésion, et MedMNIST découpe au niveau de l'image : 1,4 % du test est presque la même photo qu'une image du train, et 11 à 46 % du test a sa lésion dans le train (annotation visuelle). Les scores absolus sont donc optimistes ((b) : rappel des rares 0,749 → 0,695 sans ces images), mais les comparaisons restent valables (même découpage pour toutes les conditions). Détails : `data/DATASHEET.md`, `results/figures/memorization/near_duplicates_examples.png`.
 
 ## Démo (phase 8)
 

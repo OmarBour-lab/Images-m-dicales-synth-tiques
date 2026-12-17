@@ -20,6 +20,7 @@ _Dernière mise à jour : 2026-12-17 13:10 — toutes les phases terminées ; ri
 - **Toutes les phases (0 à 9) sont terminées** ; rien ne tourne (ni en local, ni sur Kaggle).
 - Phase 6 (T4, 32 runs) : AUG-100 avec dilution < (b) (rappel rares −0,11, IC excluant 0) ; contrôle additif contre (b) rares × 2 : −0,049 et −0,030, non significatifs → aucun gain du synthétique ; la baisse en pratique vient surtout de la dilution du réel.
 - Livrables : README final, rapport `report/rapport.md`, notebooks 01-05, MODEL_CARD, ETHIQUE, démo.
+- Corrections finales (2026-12-17 après-midi) : référence (b) T4 explicitée ; (b) rares × 2 contre (b) chiffré (−0,023 [−0,084 ; +0,039]) ; **quasi-doublons test → train** quantifiés (`src/eval/near_duplicates.py` : 1,4 % quasi identiques, 11-46 % même lésion ; scores absolus optimistes, comparaisons inchangées) et conclusion de la phase 7 nuancée.
 
 ## ☁️ Kaggle
 - **Compte vérifié** (2026-12-17 matin) ; **authentification OK** (`kaggle kernels list --mine`, jeton dans `~/.kaggle/access_token` — ne jamais lire ce fichier).

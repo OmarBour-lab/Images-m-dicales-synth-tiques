@@ -43,7 +43,7 @@ def example_grid(test: pd.DataFrame, bands: list[float], x_test, x_train, names,
     for lo, hi in zip(bands[:-1], bands[1:]):
         sub = test[(test["lpips"] >= lo) & (test["lpips"] < hi)].sort_values("lpips").head(4)
         rows.append(np.stack([im for i, j in zip(sub["index"], sub["lpips_nn"]) for im in (x_test[i], x_train[j])]))
-        labels.append(f"LPIPS [{lo:.2f} ; {hi:.2f}[\n(n = {((test['lpips'] >= lo) & (test['lpips'] < hi)).sum()})")
+        labels.append(f"LPIPS [{lo:g} ; {hi:g}[\n(n = {((test['lpips'] >= lo) & (test['lpips'] < hi)).sum()})")
     n = max(len(r) for r in rows) // 2
     save_image_grid(rows, labels, path, "Quasi-doublons test → train (images réelles, aucune n'est générée)",
                     col_titles=["test", "train"] * n, synthetic_cols=[False, False] * n, title_note=False)

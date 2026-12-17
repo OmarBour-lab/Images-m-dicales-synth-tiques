@@ -40,7 +40,11 @@ Source : `results/tables/class_counts.csv` (produit par `python -m src.data.derm
 
 ## Limites connues
 - Images très réduites (64 × 64) : détails fins des lésions perdus.
-- HAM10000 : population majoritairement à peau claire, plusieurs images par lésion possibles (MedMNIST ne garantit pas un découpage par patient ou par lésion).
+- HAM10000 : population majoritairement à peau claire.
+- **Quasi-doublons test → train (limite importante)** : HAM10000 contient souvent plusieurs photos d'une même lésion, et MedMNIST découpe au niveau de l'image, pas de la lésion ni du patient. Mesure (`python -m src.eval.near_duplicates`, plus proche voisin LPIPS du train pour chaque image du test) : 29 images du test (1,4 %) sont presque la même photo qu'une image du train (LPIPS < 0,025), 134 (6,7 %) sont sous 0,05, 663 (33 %) sous 0,08. L'annotation visuelle de 12 paires par tranche de distance estime que **11 % (même lésion certaine) à 46 % (certaine ou probable) du test** ont leur lésion dans le train ; 11 des 52 images rares du test sont sous 0,08. Exemples : `results/figures/memorization/near_duplicates_examples.png` ; tables `results/tables/near_duplicates*.csv`.
+  - Conséquence : les scores absolus mesurés sur le test sont **optimistes** (classifieur (b) : exactitude 0,816 → 0,761, rappel des rares 0,749 → 0,695 sans les images sous 0,08).
+  - Les **comparaisons** entre conditions restent valables : même découpage pour toutes, et les écarts changent peu sans ces images (`near_duplicates_impact.csv`).
+  - Le découpage officiel n'a pas été modifié, pour rester comparable à MedMNIST. Un découpage par lésion demanderait les identifiants de lésion de HAM10000, absents de DermaMNIST.
 - Données de recherche, non validées pour un usage clinique.
 - **Très faibles effectifs de test pour les classes rares** : 23 `dermatofibroma` et 29 `vascular lesions` (66 `actinic keratoses`). Une seule image mal classée fait varier le rappel de 3,4 à 4,3 points. Conséquences pour l'évaluation (phases 2 et 6) :
   - rappel et F1 rapportés **par classe** ;

@@ -124,6 +124,11 @@ def main() -> None:
     summarize(df, MAIN_METRICS + per_class).to_csv(tables / "utility_summary.csv", index=False)
     present = set(df.experiment)
     rows = [paired_bootstrap(df, e, r, rare, args.n_boot, 0) for e, r in COMPARISONS if e in present and r in present]
+    if {"baseline_b", "baseline_b_rare2x"} <= present:  # même comparaison sur les graines communes (0-2)
+        common = df[df.experiment.isin(["baseline_b", "baseline_b_rare2x"]) & df.seed.isin(
+            df[df.experiment == "baseline_b_rare2x"].seed)]
+        row = paired_bootstrap(common, "baseline_b_rare2x", "baseline_b", rare, args.n_boot, 0)
+        rows.append({**row, "reference": "baseline_b (graines communes)"})
     local = pd.read_csv(tables / "baseline.csv")
     local = local[local.experiment == "baseline_b"].assign(experiment="baseline_b_local")
     t4 = df[(df.experiment == "baseline_b") & df.seed.isin(local.seed)]
