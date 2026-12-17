@@ -25,3 +25,6 @@ kaggle.json
 
 # Sorties téléchargées depuis Kaggle
 kaggle_out/
+
+# Fichiers temporaires Office
+~$*
