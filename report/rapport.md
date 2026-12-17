@@ -42,7 +42,34 @@ Le classifieur (b) reconnaît mieux la classe demandée sur les images du cGAN q
 
 ## 5. Utilité pour le classifieur
 
-<<PHASE6>>
+Tous les chiffres viennent de `results/tables/utility_summary.csv` et `utility_vs_b.csv` (Tesla T4, protocole figé). Les différences sont des moyennes sur les graines, avec un IC 95 % par bootstrap apparié sur le test.
+
+| Expérience | Graines | Rappel rares | Dermatofibroma | Vascular | Macro-F1 | Écart de rappel rares (IC 95 %) |
+|---|---|---|---|---|---|---|
+| (b) réel + aug. classique | 5 | 0,749 ± 0,053 | 0,643 | 0,855 | 0,693 | référence |
+| AUG-100 CVAE (dilution) | 5 | 0,638 ± 0,065 | 0,435 | 0,841 | 0,670 | −0,111 [−0,176 ; −0,049] |
+| AUG-100 cGAN (dilution) | 5 | 0,643 ± 0,020 | 0,487 | 0,800 | 0,657 | −0,106 [−0,178 ; −0,035] |
+| AUG-200 CVAE (dilution) | 3 | 0,672 ± 0,018 | 0,493 | 0,851 | 0,662 | −0,078 [−0,165 ; +0,011] |
+| AUG-200 cGAN (dilution) | 3 | 0,654 ± 0,069 | 0,493 | 0,816 | 0,661 | −0,095 [−0,173 ; −0,011] |
+| TSTR CVAE | 1 | 0,367 | 0,043 | 0,690 | 0,157 | −0,383 [−0,518 ; −0,254] |
+| TSTR cGAN | 1 | 0,544 | 0,261 | 0,828 | 0,263 | −0,205 [−0,333 ; −0,075] |
+<<CONTROLE_LIGNES>>
+
+_Tableau 2 — Utilité des images synthétiques (rappel sur le test réel)._
+
+**Reproductibilité.** (b) sur T4 et (b) sur la RTX A500 (graines 0-2) donnent des résultats compatibles : +0,040 [−0,021 ; +0,107]. Le changement de matériel ne biaise pas les comparaisons.
+
+**Effet en pratique (avec dilution).** Ajouter les images synthétiques à la recette de (b) **fait baisser** le rappel des classes rares d'environ 0,1, pour les deux générateurs. AUG-100 cGAN est sous (b) pour chacune des 5 graines. La baisse porte presque entièrement sur **dermatofibroma** (0,64 → 0,44-0,49). Les lésions vasculaires, reconnaissables à leur couleur, varient peu. Le macro-F1 baisse de 0,02 à 0,04. La classe intermédiaire de contrôle (actinic keratoses, 0,515 dans (b)) n'est pas dégradée par AUG-100 (+0,03 et +0,01). Elle l'est un peu par AUG-200 CVAE (−0,061 [−0,124 ; −0,001], 3 graines), à la limite de la significativité. Dans cette variante, le nombre de tirages des classes rares est fixé à celui de (b). Les images rares réelles sont donc vues 2 fois (AUG-100) ou 3 fois (AUG-200) moins souvent (`results/tables/sampling_check.csv`). Pourtant, AUG-200 n'est pas plus bas qu'AUG-100. Et le CVAE, beaucoup moins bon que le cGAN en phase 5, fait aussi bien que lui ici.
+
+**Effet du synthétique lui-même (contrôle additif).** <<CONTROLE_TEXTE>>
+
+**TSTR.** Un classifieur entraîné uniquement sur des images synthétiques reste loin du réel (macro-F1 0,263 avec le cGAN, 0,157 avec le CVAE, contre 0,693). L'ordre des générateurs est le même qu'en phase 5. Le cGAN suffit à retrouver le rappel vascular de (b) (0,83), mais pas celui de dermatofibroma (0,26). Le CVAE ne transmet presque rien de dermatofibroma (0,04).
+
+**Lien avec les phases 5 et 7.** Les images synthétiques n'apportent pas l'information qui manque aux classes rares. Le cGAN est fidèle mais très peu divers (rappel génératif 0,02). Ses dermatofibromes ne sont reconnus qu'à 55 %, et leurs plus proches voisins du train ne sont des dermatofibromes que dans 10 % des cas : ce sont des lésions génériques étiquetées « dermatofibroma ». Le CVAE produit des images floues, classées en nævus. Dans les deux cas, ajouter ces images revient à ajouter peu d'information, voire un bruit d'étiquette, sur la classe la plus difficile. Les lésions vasculaires, dont le signal de couleur est bien reproduit, ne sont ni aidées ni pénalisées.
+
+![Rappel des classes rares](../results/figures/utility_rare_recall.png)
+
+_Figure 2 — Rappel des classes rares par graine (points) et moyenne ± écart-type, avec la référence de chaque groupe en pointillés._
 
 ## 6. Mémorisation
 
