@@ -140,10 +140,11 @@ Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,
 - 2026-12-16 — ~~progress.md non versionné~~ (remplacé, voir plus haut) — `projet.md` et `progress.md` ignorés par Git et retirés du suivi (restent en local) — décision de l'utilisateur. Historique réécrit (filter-branch) pour qu'ils n'apparaissent dans aucun commit : phase 0 = `4b7d34e`, gitignore = `d0dd96c` ; le commit `docs(progress)` vide a disparu. Conséquence : le commit `docs(progress)` de fin de session (projet.md §9) ne contient plus progress.md ; les preuves restent les commits de code et les fichiers de résultats.
 
 ## ➡️ Prochaine étape
-1. ~~Récupérer le bloc `test`~~ : fait, réussi.
-2. Obtenir la réponse de l'utilisateur sur l'ordre phase 5 / phase 6 (voir Blocages).
-3. Phase 5 (plan proposé) sur `runs/20261216-195650_cvae_s0/best.pt` et `runs/20261217-011158_cgan_s0/best.pt` : `src/eval/gen_quality.py` + `configs/eval.yaml` ; FID et KID globaux contre le test ; KID par classe (FID par classe avec avertissement : peu d'images réelles pour les rares) ; précision / rappel génératifs (k = 3) ; taux de bonne classe par (b) v4 graine 0, réel en témoin ; grille réel / CVAE / cGAN → `results/tables/generation_quality.csv`, `notebooks/04_generation.ipynb`.
-4. Phase 6 : code commun (génération sans bandeau à graine fixe dans `data/synthetic/`, ajout au train seulement, multiplicateur 1× ou 2× l'effectif réel des rares, TSTR) ; AUG-100 × 3 + TSTR × 1 en local (RTX A500) ; bloc `aug200` sur Kaggle (compléter `configs/kaggle.yaml`, `kaggle/aug200/`).
+Reprise après une coupure éventuelle du PC (12:15-13:00) ; Kaggle continue seul.
+1. Statut : `.venv\Scripts\kaggle kernels status omarbourezgui/projetimagemed-aug200` et `…-control-additive` (fins estimées ≈ 11:50 et ≈ 12:55).
+2. Récupération (dès COMPLETE) : `.venv\Scripts\python scripts/kaggle_fetch.py aug200` puis `… control_additive` ; vérifier `git status` (seul `results/tables/utility.csv` doit changer ; `git checkout --` sur les autres CSV si leurs fins de ligne changent) et l'absence de `Traceback` dans `kaggle_out/<bloc>/out/logs/gpu*.log` (aug200 : 3 runs par GPU ; contrôle : 5 et 4).
+3. Analyse : `.venv\Scripts\python -m src.eval.utility` puis `cd notebooks; ..\.venv\Scripts\jupyter nbconvert --to notebook --execute --inplace 05_utilite.ipynb` ; lecture finale dans le builder du notebook 05 (comparaison principale : AUG-100 additif contre (b) rares × 2 ; AUG-100 / AUG-200 contre (b) = effet en pratique avec dilution ; AUG-200 = 1/3 de tirages réels pour les rares ; lien avec les phases 5 et 7).
+4. Rapport : remplacer `<<PHASE6>>` et `<<CONCLUSION>>` dans `report/rapport.md` ; README final (phases 5-9, commandes, résultats) ; progress.md + commit `docs(progress): session du 2026-12-17`.
 
 ## 📓 Journal des sessions
 - 2026-12-17 (matin) — Bilan (baseline v4, cGAN run 2) ; Kaggle vérifié, « T4 x2 » par la CLI, correction UTF-8, bloc `test` lancé ; damier du CVAE non corrigé (décision).
