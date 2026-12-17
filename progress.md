@@ -1,6 +1,6 @@
 # Avancement du projet 2 — Images médicales synthétiques
 
-_Dernière mise à jour : 2026-12-17 02:05 — baseline v4 terminée, cGAN run 2 réussi (FID 90,8) ; prochaine : phase 5_
+_Dernière mise à jour : 2026-12-17 08:52 — phases 0 à 4 terminées ; phases 5 et 6 non commencées ; GPU local inactif ; Kaggle vérifié, bloc `test` en cours sur Kaggle_
 
 ## Vue d'ensemble
 | Phase | Statut | Preuve |
@@ -15,6 +15,23 @@ _Dernière mise à jour : 2026-12-17 02:05 — baseline v4 terminée, cGAN run 2
 | 7 — Mémorisation | ⏳ | |
 | 8 — Démo | ⏳ | |
 | 9 — Documentation et rapport | ⏳ | |
+
+## 📍 État actuel (2026-12-17 08:52)
+- **Phases 0 à 4 terminées** et commitées (dernier commit de résultats : `e85b14c`).
+- **Phase 5 non commencée** : plan proposé (voir Prochaine étape), en attente du feu vert de l'utilisateur.
+- **Phase 6 non commencée** : aucun code (ni génération d'images synthétiques dans `data/synthetic/`, ni train augmenté, ni TSTR), aucun run.
+- **GPU local inactif** : aucun calcul ne tourne en local.
+- **Kaggle** : seul le bloc `test` tourne (voir section Kaggle).
+
+## ☁️ Kaggle
+- **Compte vérifié** (2026-12-17 matin) ; **authentification OK** (`kaggle kernels list --mine`, jeton dans `~/.kaggle/access_token` — ne jamais lire ce fichier).
+- **« T4 x2 »** sélectionné par la CLI : `kaggle kernels push --accelerator NvidiaTeslaT4` (valeur `accelerator` de `configs/kaggle.yaml`) ; rien à choisir sur le site.
+- **Arrêt automatique** : le notebook est un run non interactif d'une seule cellule, la session s'arrête à la fin (pas de quota consommé ensuite).
+- Correction d'encodage UTF-8 de la sortie de la CLI dans les scripts : commit `ed88b21`.
+- **Bloc `test`** lancé à 08:45 : (b) `--subset 500 --epochs 1` (GPU 0) + cGAN `--subset 500 --epochs 1` (GPU 1) ; https://www.kaggle.com/code/omarbourezgui/projetimagemed-test ; statut à 08:50 : **RUNNING**.
+  - Statut : `.venv\Scripts\kaggle kernels status omarbourezgui/projetimagemed-test`
+  - Récupération et import (quand « complete ») : `.venv\Scripts\python scripts/kaggle_fetch.py test` (sorties dans `kaggle_out/test/`, puis `runs/` et `results/`) ; vérifier ensuite que `--subset` n'a rien écrit dans `results/tables/baseline.csv` et compléter l'entrée du journal.
+- **Bloc `aug200` demandé, non lancé** (voir Blocages) : (b) × 3, AUG-200 CVAE × 3, AUG-200 cGAN × 3 sur T4 x2, protocole figé, images synthétiques = 2 × l'effectif réel des classes rares, même graine fixe que AUG-100, sans bandeau, colonne `hardware` ; analyse séparée « effet de la quantité de synthétique (T4) » contre son propre (b) T4, plus (b) local contre (b) T4 (reproductibilité).
 
 ## ✅ Fait
 - [x] Venv Python 3.11.18 (`.venv/`), torch 2.11.0+cu128, torchvision 0.26.0+cu128 — `requirements-lock.txt`
@@ -68,8 +85,7 @@ _Dernière mise à jour : 2026-12-17 02:05 — baseline v4 terminée, cGAN run 2
 - [ ] Ajouter le remote GitHub et pousser, dès que l'URL du dépôt est fournie
 
 ## ⛔ Blocages et questions pour moi
-- **Kaggle** : compte non vérifié par téléphone (SMS non reçu) → pas de GPU Kaggle ; l'utilisateur réessaie le 2026-12-17 au matin.
-- **CVAE, damier** : remplacement des ConvTranspose par upsample + conv 3 × 3 proposé, en attente de décision.
+- **Phase 6 et `aug200`** : le dernier message de l'utilisateur supposait la phase 6 en cours en local, « puis graines 3 et 4 » ; en réalité rien ne tourne, le code de la phase 6 n'existe pas et le plan réduit ne prévoit que les graines 0, 1, 2. Question posée : coder la phase 6 (code commun AUG-100 local / AUG-200 Kaggle, images générées une fois en local et envoyées dans le dataset Kaggle) ou faire la phase 5 d'abord ? Graines 3 et 4 : seulement sur confirmation.
 - Pas de dépôt GitHub pour l'instant : commits locaux sans numéro d'issue (décision du 2026-12-16).
 
 ## 📊 Résultats clés
@@ -86,6 +102,8 @@ AUC macro : (a) 0,918 ± 0,002, (b) 0,960 ± 0,001. Protocole figé v4 : 80 epoc
 Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,65 selon la graine ; dermatofibroma 0,04 pour la graine 2) ; (b) atteint toujours le maximum de 50 epochs (meilleures epochs 40-46) : c'est le cosinus (lr ≈ 0 à la fin) et non l'early stopping qui termine (b) ; classe de contrôle `actinic keratoses` : 0,460 (a) → 0,490 (b), plus de dégradation (elle venait de l'arrêt à 30 epochs). Première série à 30 epochs fixes (commit `382c36c`) : (b) rappel rares 0,683 ± 0,019, macro-F1 0,605.
 
 ## 🧭 Décisions prises
+- 2026-12-17 — **Pas de correction du damier du CVAE** (utilisateur) : les ConvTranspose restent ; le léger damier est mentionné dans les limites du rapport.
+- 2026-12-17 — **Kaggle pour des expériences autonomes sur T4** (utilisateur) : la phase 6 principale et ses graines restent sur la RTX A500 (même matériel) ; Kaggle sert à l'expérience complémentaire AUG-200, comparée à son propre (b) sur T4.
 - 2026-12-16 — **cGAN, relance unique** (utilisateur) après le diagnostic de vrai effondrement de mode : n_dis 2 + TTUR (1e-4 / 4e-4) combinés, diversité intra-classe suivie, arrêt si < 5 à l'epoch 40, lancement après la baseline v4. Si ce run échoue : abandon du cGAN, CVAE modèle principal de la phase 6, pas de troisième essai.
 - 2026-12-16 — **Repli local cette nuit** (utilisateur) : Kaggle indisponible (compte non vérifié) → baseline v4 et cGAN en local, en parallèle si VRAM cumulée < 3,5 Go, sinon cGAN d'abord ; infrastructure Kaggle préparée sans lancement. Appliqué à 22:29 (pic 3,8 Go) : baseline en pause, reprise après le cGAN.
 - 2026-12-16 — **Plan réduit** (échéance vendredi), détaillé dans `projet.md` §1 bis : un seul run de cGAN sans réglage ; phase 6 = AUG-100 × 3 + TSTR × 1 par modèle (AUG-200 si le temps le permet) ; phase 6 bis et masque de lésion supprimés ; démo simple ; rapport à partir du journal et des CSV ; Kaggle pour les blocs lourds.
@@ -118,9 +136,13 @@ Points d'attention phase 2 : (a) très instable sur les rares (rappel 0,30 à 0,
 - 2026-12-16 — ~~progress.md non versionné~~ (remplacé, voir plus haut) — `projet.md` et `progress.md` ignorés par Git et retirés du suivi (restent en local) — décision de l'utilisateur. Historique réécrit (filter-branch) pour qu'ils n'apparaissent dans aucun commit : phase 0 = `4b7d34e`, gitignore = `d0dd96c` ; le commit `docs(progress)` vide a disparu. Conséquence : le commit `docs(progress)` de fin de session (projet.md §9) ne contient plus progress.md ; les preuves restent les commits de code et les fichiers de résultats.
 
 ## ➡️ Prochaine étape
-Bilan du matin, puis phase 5 sur `runs/20261216-195650_cvae_s0/best.pt` et `runs/20261217-011158_cgan_s0/best.pt` (plan proposé, à valider) : `src/eval/gen_quality.py` + `configs/eval.yaml` ; FID et KID globaux contre le test ; KID par classe (FID par classe donnée avec avertissement : peu d'images réelles pour les rares) ; précision / rappel génératifs (k = 3) ; taux de bonne classe par (b) v4 graine 0, avec le réel en témoin ; grille réel / CVAE / cGAN → `results/tables/generation_quality.csv`, `notebooks/04_generation.ipynb`. Si Kaggle est vérifié : `.venv\Scripts\python scripts/kaggle_run.py test` puis `kaggle_fetch.py test`.
+1. Récupérer le bloc `test` : `.venv\Scripts\python scripts/kaggle_fetch.py test` ; vérifier les sorties (runs importés, colonne `hardware` = Tesla T4) ; compléter l'entrée du journal.
+2. Obtenir la réponse de l'utilisateur sur l'ordre phase 5 / phase 6 (voir Blocages).
+3. Phase 5 (plan proposé) sur `runs/20261216-195650_cvae_s0/best.pt` et `runs/20261217-011158_cgan_s0/best.pt` : `src/eval/gen_quality.py` + `configs/eval.yaml` ; FID et KID globaux contre le test ; KID par classe (FID par classe avec avertissement : peu d'images réelles pour les rares) ; précision / rappel génératifs (k = 3) ; taux de bonne classe par (b) v4 graine 0, réel en témoin ; grille réel / CVAE / cGAN → `results/tables/generation_quality.csv`, `notebooks/04_generation.ipynb`.
+4. Phase 6 : code commun (génération sans bandeau à graine fixe dans `data/synthetic/`, ajout au train seulement, multiplicateur 1× ou 2× l'effectif réel des rares, TSTR) ; AUG-100 × 3 + TSTR × 1 en local (RTX A500) ; bloc `aug200` sur Kaggle (compléter `configs/kaggle.yaml`, `kaggle/aug200/`).
 
 ## 📓 Journal des sessions
+- 2026-12-17 (matin) — Bilan (baseline v4, cGAN run 2) ; Kaggle vérifié, « T4 x2 » par la CLI, correction UTF-8, bloc `test` lancé ; damier du CVAE non corrigé (décision).
 - 2026-12-17 (nuit) — Baseline v4 terminée (b : macro-F1 0,692, rappel rares 0,731) ; cGAN run 2 (n_dis 2 + TTUR) réussi : FID 90,8, plus d'effondrement.
 - 2026-12-16 (5) — Plan réduit (vendredi) ; protocole figé du classifieur et relance v4 ; journal des expériences ; cGAN (FID accélérée) lancé en local, effondrement de mode ; infrastructure Kaggle prête, non lancée (compte non vérifié).
 - 2026-12-16 (3) — Phase 2 : classifieur ResNet-18 64 × 64, métriques par classe + IC bootstrap, série (a)/(b) × 3 graines, commit `382c36c` ; puis règle max 50 epochs + early stopping (patience 10, val macro-F1) et relance. (b) : rappel rares 0,715 ± 0,059 contre 0,514 ± 0,189 pour (a).

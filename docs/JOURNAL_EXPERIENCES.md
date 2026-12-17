@@ -186,3 +186,14 @@ Vérifications avant lancement : tests `test_different_z_give_different_images` 
   - Entraînement stable : `d_loss` ≈ 1,55-1,61 en fin de run, sans divergence ; la FID oscille de ±15 entre évaluations à partir de l'epoch 100 (une seule graine, échantillons de FID fixes).
   - **Inspection visuelle** (`results/samples/cgan/samples_per_class.png`, epoch 130) : images variées et plausibles, classe reconnaissable (nævus bruns/rouges, mélanomes bruns étendus, lésions vasculaires rouge-violet) ; quelques quasi-doublons (nævus colonnes 6-7, carcinome basocellulaire colonnes 2-3) ; les classes rares (dermatofibroma surtout) sont les moins nettes.
 - **Conclusion** : relance réussie, le cGAN est conservé pour la phase 6 avec le CVAE. Les deux correctifs ayant été combinés, on ne sait pas lequel (n_dis 2 ou TTUR) a résolu l'effondrement : à écrire dans les limites du rapport.
+
+---
+
+## 2026-12-17 — Kaggle : vérification réussie, bloc `test`
+
+- **Compte vérifié** par téléphone (matin du 2026-12-17) ; authentification par jeton OK (`kaggle kernels list --mine`).
+- **« T4 x2 »** : sélectionnable par la CLI, `kaggle kernels push --accelerator NvidiaTeslaT4` (déjà la valeur de `configs/kaggle.yaml`) ; rien à choisir sur le site.
+- **Arrêt automatique** : le notebook est un run non interactif d'une seule cellule ; la session s'arrête à la fin (pas de quota consommé ensuite).
+- **Incident** : premier push en échec, la sortie de la CLI `kaggle` (UTF-8) était décodée en cp1252 par `subprocess` sous Windows (`UnicodeDecodeError`). Correction : `encoding="utf-8", errors="replace"` dans les trois scripts (commit `ed88b21`).
+- **Bloc `test`** lancé à 08:45 (code publié : 73 fichiers, 7,4 Mo, dataset privé `omarbourezgui/projetimagemed-code`) : (b) `--subset 500 --epochs 1` sur GPU 0, cGAN `--subset 500 --epochs 1` sur GPU 1 ; https://www.kaggle.com/code/omarbourezgui/projetimagemed-test ; statut à 08:50 : RUNNING. **Résultat à compléter** (`kaggle_fetch.py test`).
+- **Expérience demandée ensuite (non lancée)** : bloc `aug200` sur T4 — (b) × 3, AUG-200 CVAE × 3, AUG-200 cGAN × 3, protocole figé, comparée à son propre (b) sur T4, et (b) local contre (b) T4 pour la reproductibilité. En attente : le code de la phase 6 (génération des images synthétiques sans bandeau, train augmenté) n'existe pas encore.
