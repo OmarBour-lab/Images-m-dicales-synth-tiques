@@ -1,5 +1,7 @@
 # Images de dermoscopie synthétiques conditionnées par la classe : utilité pour les classes rares et risque de mémorisation
 
+**Omar BOUREZGUI · Wassim RHAZZAL · Fatima Zahra KHAIR-DINE**
+
 _Projet 2 — Images médicales synthétiques contrôlées. Toute image générée reproduite ici porte la mention « SYNTHÉTIQUE ». Usage pédagogique uniquement._
 
 ## 1. Introduction
