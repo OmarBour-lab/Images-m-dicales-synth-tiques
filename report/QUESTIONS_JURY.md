@@ -3,7 +3,7 @@
 Chiffres : `results/tables/` (références entre parenthèses). Rappel des rares = moyenne des rappels de dermatofibroma et des lésions vasculaires sur le test.
 
 **1. Pourquoi ResNet-18 ?**
-C'est une architecture standard, assez petite pour 7 007 images en 64 × 64, et assez rapide pour 32 runs de phase 6 sur T4 (≈ 20 min chacun). Elle est adaptée au 64 × 64 (première convolution 3 × 3 de pas 1, sans max-pooling) et entraînée sans pré-entraînement. Le but n'est pas le meilleur score absolu : c'est un classifieur identique pour toutes les conditions.
+C'est une architecture standard et bien connue, ce qui rend les résultats faciles à comparer, et assez petite pour 7 007 images en 64 × 64 sans apprendre par cœur. Elle est adaptée au 64 × 64 (première convolution 3 × 3 de pas 1, sans max-pooling) et entraînée sans pré-entraînement. Le but n'est pas le meilleur score absolu : c'est un classifieur identique pour toutes les conditions.
 
 **2. Pourquoi une référence (b) aussi forte, et pas seulement le réel brut ?**
 Une augmentation classique avec sur-échantillonnage ne coûte rien. Pour que le synthétique soit utile, il doit battre cette référence, pas un modèle naïf. (a) fait 0,520 de rappel des rares, (b) 0,749 sur T4 : battre (a) aurait été trompeur.
