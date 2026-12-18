@@ -175,7 +175,7 @@ Plus proche voisin dans le train en pixels puis en LPIPS, comparé aux distances
 .venv\Scripts\python demo/app.py                 # http://127.0.0.1:7860 ; --share sur Colab ; --device cpu
 ```
 
-Choix du modèle, de la classe, du nombre d'images et de la graine. Chaque image porte le bandeau « SYNTHÉTIQUE », avec un avertissement non clinique. Les checkpoints (`runs/…/best.pt`, voir `configs/generate.yaml`) ne sont pas dans Git.
+Choix du modèle, de la classe, du nombre d'images et de la graine. Chaque image générée porte le bandeau « SYNTHÉTIQUE », avec un avertissement non clinique. À côté, autant de vraies images du test de la même classe (titrées « RÉEL », sans bandeau) servent de comparaison. Les checkpoints (`runs/…/best.pt`, voir `configs/generate.yaml`) ne sont pas dans Git.
 
 ![Démo](demo/screenshot_cgan.jpg)
 
